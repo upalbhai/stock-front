@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { customerService } from "@/services/customer.service";
+import { useAuth } from "@/components/auth/auth-provider";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Customer } from "@/lib/types";
@@ -34,9 +35,14 @@ export function CustomerPicker({
   open: externalOpen,
   onOpenChange,
   showLabel = true,
-  placeholder = "Select or register customer...",
+  placeholder,
   buttonClassName,
 }: CustomerPickerProps) {
+  const { hasPermission } = useAuth();
+  const canReadCustomers = hasPermission("customers", "read");
+  const canCreateCustomer = hasPermission("customers", "create");
+  const resolvedPlaceholder =
+    placeholder ?? (canCreateCustomer ? "Select or register customer..." : "Select customer...");
   const qc = useQueryClient();
   const [internalOpen, setInternalOpen] = React.useState(false);
   const isOpen = externalOpen !== undefined ? externalOpen : internalOpen;
@@ -58,13 +64,13 @@ export function CustomerPicker({
         search: search || undefined,
         limit: 20,
       }),
-    enabled: Boolean(token) && isOpen,
+    enabled: Boolean(token) && isOpen && canReadCustomers,
   });
 
   const { data: selectedData } = useQuery({
     queryKey: ["customer", selectedId],
     queryFn: () => customerService.getCustomer(selectedId!, token),
-    enabled: Boolean(token && selectedId),
+    enabled: Boolean(token && selectedId && canReadCustomers),
   });
 
   const createCustomer = useMutation({
@@ -153,7 +159,7 @@ export function CustomerPicker({
           onClick={() => setOpen(true)}
         >
           <Search className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="text-muted-foreground">{placeholder}</span>
+          <span className="text-muted-foreground">{resolvedPlaceholder}</span>
         </Button>
       )}
 
@@ -187,19 +193,21 @@ export function CustomerPicker({
                 </button>
               )}
             </div>
-            <Button
-              type="button"
-              variant={showAdd ? "soft" : "outline"}
-              size="sm"
-              className="h-9 px-3 text-xs gap-1.5 rounded-lg cursor-pointer"
-              onClick={() => setShowAdd(!showAdd)}
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              <span>{showAdd ? "Cancel" : "New"}</span>
-            </Button>
+            {canCreateCustomer && (
+              <Button
+                type="button"
+                variant={showAdd ? "soft" : "outline"}
+                size="sm"
+                className="h-9 px-3 text-xs gap-1.5 rounded-lg cursor-pointer"
+                onClick={() => setShowAdd(!showAdd)}
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>{showAdd ? "Cancel" : "New"}</span>
+              </Button>
+            )}
           </div>
 
-          {showAdd ? (
+          {showAdd && canCreateCustomer ? (
             <form
               className="rounded-xl border border-primary/30 bg-primary/[0.03] p-3 space-y-2.5"
               onSubmit={(e) => {

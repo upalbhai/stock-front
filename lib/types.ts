@@ -26,6 +26,7 @@ export type AuthUser = {
   id: string;
   name: string;
   role: UserRole;
+  roleId?: string | null;
   businessId?: string | null;
   outletId?: string | null;
   outletIds?: string[];

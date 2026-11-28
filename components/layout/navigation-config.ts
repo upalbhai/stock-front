@@ -37,6 +37,7 @@ export type SidebarItem = {
   keywords: string[];
   roles: UserRole[];
   feature?: string;
+  permission?: { module: string; actions: string[] };
   badge?: string;
   badgeVariant?: "primary" | "warning" | "success" | "neutral";
 };
@@ -68,22 +69,34 @@ export const sidebarGroups: SidebarGroupDef[] = [
         icon: Receipt,
         keywords: ["bill", "pos", "sale", "invoice", "checkout"],
         roles: ["owner", "manager", "staff"],
+        permission: {
+          module: "billing",
+          actions: ["create", "read", "update", "refund", "void", "print"],
+        },
       },
       {
         title: "Orders",
         path: APP_ROUTES.ORDERS,
         icon: History,
         keywords: ["orders", "history", "sales"],
-        roles: ["owner", "manager"],
+        roles: ["owner", "manager", "staff"],
         feature: "order_history",
+        permission: {
+          module: "billing",
+          actions: ["read", "refund", "void", "print"],
+        },
       },
       {
         title: "Invoices",
         path: APP_ROUTES.INVOICES,
         icon: FileText,
         keywords: ["invoices", "gst", "tax"],
-        roles: ["owner", "manager"],
+        roles: ["owner", "manager", "staff"],
         feature: "gst_invoices",
+        permission: {
+          module: "invoices",
+          actions: ["create", "read", "print", "export"],
+        },
       },
     ],
   },
@@ -116,8 +129,12 @@ export const sidebarGroups: SidebarGroupDef[] = [
         path: APP_ROUTES.CUSTOMERS,
         icon: UserCircle,
         keywords: ["customers", "clients", "khata"],
-        roles: ["owner", "manager"],
+        roles: ["owner", "manager", "staff"],
         feature: "customers",
+        permission: {
+          module: "customers",
+          actions: ["create", "read", "update", "delete", "collect"],
+        },
       },
     ],
   },

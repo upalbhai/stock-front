@@ -21,13 +21,14 @@ function filterGroups(
     customers: boolean;
     gstInvoices: boolean;
     enabledFeatures?: string[];
-  }
+  },
+  hasPermission: (module: string, action: string) => boolean
 ): SidebarGroupDef[] {
   const featureEnabled = (feature?: string) => {
     if (!feature) return true;
     if (role === "superadmin") {
       if (!customPermissions || customPermissions.length === 0) return true;
-      return customPermissions.some(p => p.module === feature);
+      return customPermissions.some((p) => p.module === feature);
     }
     if (feature === "order_history") return featureFlags.orderHistory;
     if (feature === "customers") return featureFlags.customers;
@@ -35,18 +36,26 @@ function filterGroups(
     return featureFlags.enabledFeatures?.includes(feature) ?? false;
   };
 
+  const permissionAllowed = (perm?: { module: string; actions: string[] }) => {
+    if (!perm) return true;
+    return perm.actions.some((action) => hasPermission(perm.module, action));
+  };
+
   return groups
     .map((group) => ({
       ...group,
       items: group.items.filter(
-        (item) => item.roles.includes(role) && featureEnabled(item.feature)
+        (item) =>
+          item.roles.includes(role) &&
+          featureEnabled(item.feature) &&
+          permissionAllowed(item.permission)
       ),
     }))
     .filter((group) => group.items.length > 0);
 }
 
 export function useVisibleSidebarGroups(): SidebarGroupDef[] {
-  const { user, impersonating } = useAuth();
+  const { user, impersonating, hasPermission } = useAuth();
   const role = (user?.role ?? "staff") as UserRole;
   const hasOrderHistory = useFeature("order_history");
   const hasCustomers = useFeature("customers");
@@ -61,17 +70,26 @@ export function useVisibleSidebarGroups(): SidebarGroupDef[] {
     };
 
     if (role === "superadmin" && !impersonating) {
-      return filterGroups(adminSidebarGroups, role, user?.customPermissions, featureFlags);
+      return filterGroups(adminSidebarGroups, role, user?.customPermissions, featureFlags, hasPermission);
     }
     if (role === "agent") {
-      return filterGroups(agentSidebarGroups, role, user?.customPermissions, featureFlags);
+      return filterGroups(agentSidebarGroups, role, user?.customPermissions, featureFlags, hasPermission);
     }
-    return filterGroups(sidebarGroups, role, user?.customPermissions, featureFlags);
-  }, [role, impersonating, hasOrderHistory, hasCustomers, hasGstInvoices, user?.enabledFeatures, user?.customPermissions]);
+    return filterGroups(sidebarGroups, role, user?.customPermissions, featureFlags, hasPermission);
+  }, [
+    role,
+    impersonating,
+    hasOrderHistory,
+    hasCustomers,
+    hasGstInvoices,
+    user?.enabledFeatures,
+    user?.customPermissions,
+    hasPermission,
+  ]);
 }
 
 export function useCanAccessItem(item: SidebarItem): boolean {
-  const { user, impersonating } = useAuth();
+  const { user, impersonating, hasPermission } = useAuth();
   const role = (user?.role ?? "staff") as UserRole;
   const hasOrderHistory = useFeature("order_history");
   const hasCustomers = useFeature("customers");
@@ -81,7 +99,7 @@ export function useCanAccessItem(item: SidebarItem): boolean {
     if (!feature) return true;
     if (role === "superadmin" && !impersonating) {
       if (!user?.customPermissions || user.customPermissions.length === 0) return true;
-      return user.customPermissions.some(p => p.module === feature);
+      return user.customPermissions.some((p) => p.module === feature);
     }
     if (feature === "order_history") return hasOrderHistory;
     if (feature === "customers") return hasCustomers;
@@ -89,9 +107,13 @@ export function useCanAccessItem(item: SidebarItem): boolean {
     return user?.enabledFeatures?.includes(feature) ?? false;
   };
 
+  const permissionAllowed =
+    !item.permission ||
+    item.permission.actions.some((action) => hasPermission(item.permission!.module, action));
+
   if (role === "superadmin" && !impersonating) {
     if (!item.roles.includes("superadmin")) return false;
-    return featureEnabled(item.feature);
+    return featureEnabled(item.feature) && permissionAllowed;
   }
-  return item.roles.includes(role) && featureEnabled(item.feature);
+  return item.roles.includes(role) && featureEnabled(item.feature) && permissionAllowed;
 }

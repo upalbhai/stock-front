@@ -49,10 +49,16 @@ function getCustomerInitials(name: string): string {
 }
 
 export default function CustomersPage() {
-  const { user, token, outletId } = useAuth();
+  const { user, token, outletId, hasPermission } = useAuth();
   const currency = user?.currency || "INR";
   const qc = useQueryClient();
   const hasCustomers = useFeature("customers");
+  const hasCreditKhata = useFeature("credit_khata");
+  const canReadCustomers = hasPermission("customers", "read");
+  const canCreateCustomer = hasPermission("customers", "create");
+  const canUpdateCustomer = hasPermission("customers", "update");
+  const canDeleteCustomer = hasPermission("customers", "delete");
+  const canCollectPayment = hasCreditKhata && hasPermission("customers", "collect");
 
   const [query, setQuery] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -117,7 +123,7 @@ export default function CustomersPage() {
         from: query.from || undefined,
         to: query.to || undefined,
       }),
-    enabled: Boolean(token) && hasCustomers,
+    enabled: Boolean(token) && hasCustomers && canReadCustomers,
   });
 
   const saveMutation = useMutation({
@@ -235,13 +241,15 @@ export default function CustomersPage() {
             }}
           />
 
-          <Button
-            onClick={() => setShowModal(true)}
-            className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Customer</span>
-          </Button>
+          {canCreateCustomer && (
+            <Button
+              onClick={() => setShowModal(true)}
+              className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Customer</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -442,7 +450,7 @@ export default function CustomersPage() {
             className: "text-right",
             render: (c) => (
               <div className="flex items-center justify-end gap-1.5">
-                {(c.outstandingBalance ?? 0) > 0 && (
+                {canCollectPayment && (c.outstandingBalance ?? 0) > 0 && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -473,38 +481,42 @@ export default function CustomersPage() {
                     <ArrowRight className="h-3 w-3" />
                   </Button>
                 </Link>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setEditingCustomer(c);
-                    setEditForm({
-                      name: c.name,
-                      phone: c.phone || "",
-                      gstin: c.gstin || "",
-                      address: c.address || "",
-                      creditLimit: c.creditLimit ? String(c.creditLimit) : "",
-                      defaultTaxMode: c.defaultTaxMode || "exclusive",
-                    });
-                  }}
-                  title="Edit Customer Details"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:border-destructive/30 cursor-pointer"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setDeletingCustomer(c);
-                  }}
-                  title="Delete Customer Account"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                {canUpdateCustomer && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setEditingCustomer(c);
+                      setEditForm({
+                        name: c.name,
+                        phone: c.phone || "",
+                        gstin: c.gstin || "",
+                        address: c.address || "",
+                        creditLimit: c.creditLimit ? String(c.creditLimit) : "",
+                        defaultTaxMode: c.defaultTaxMode || "exclusive",
+                      });
+                    }}
+                    title="Edit Customer Details"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+                {canDeleteCustomer && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:border-destructive/30 cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDeletingCustomer(c);
+                    }}
+                    title="Delete Customer Account"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                )}
               </div>
             ),
           },
@@ -513,7 +525,7 @@ export default function CustomersPage() {
 
       {/* Add Customer Modal */}
       <Modal
-        open={showModal}
+        open={showModal && canCreateCustomer}
         onClose={() => setShowModal(false)}
         title="Register Customer Account"
         description="Add a customer profile with contact information, credit limits, and default GST preferences."

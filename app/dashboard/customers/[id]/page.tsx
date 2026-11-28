@@ -67,13 +67,14 @@ export default function CustomerDetailPage() {
   const params = useParams();
   const router = useRouter();
   const id = params.id as string;
-  const { token, outletId, user } = useAuth();
+  const { token, outletId, user, hasPermission } = useAuth();
   const currency = user?.currency || "INR";
   const qc = useQueryClient();
   const hasCreditKhata = useFeature("credit_khata");
-  const canCollect =
-    hasCreditKhata &&
-    (user?.role === "owner" || user?.role === "manager" || user?.role === "superadmin");
+  const canRead = hasPermission("customers", "read");
+  const canUpdate = hasPermission("customers", "update");
+  const canDelete = hasPermission("customers", "delete");
+  const canCollect = hasCreditKhata && hasPermission("customers", "collect");
 
   const [query, setQuery] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -107,7 +108,7 @@ export default function CustomerDetailPage() {
         from: query.from || undefined,
         to: query.to || undefined,
       }),
-    enabled: Boolean(token && id),
+    enabled: Boolean(token && id && canRead),
   });
 
   const saveMutation = useMutation({
@@ -269,34 +270,38 @@ export default function CustomerDetailPage() {
               </Button>
             )}
 
-            <Button
-              variant="outline"
-              onClick={() => {
-                setEditForm({
-                  name: customer.name,
-                  phone: customer.phone || "",
-                  gstin: customer.gstin || "",
-                  address: customer.address || "",
-                  creditLimit: customer.creditLimit ? String(customer.creditLimit) : "",
-                  defaultTaxMode: customer.defaultTaxMode || "exclusive",
-                });
-                setShowEdit(true);
-              }}
-              className="h-10 px-3.5 text-xs font-semibold gap-1.5 cursor-pointer"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-              <span>Edit Profile</span>
-            </Button>
+            {canUpdate && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setEditForm({
+                    name: customer.name,
+                    phone: customer.phone || "",
+                    gstin: customer.gstin || "",
+                    address: customer.address || "",
+                    creditLimit: customer.creditLimit ? String(customer.creditLimit) : "",
+                    defaultTaxMode: customer.defaultTaxMode || "exclusive",
+                  });
+                  setShowEdit(true);
+                }}
+                className="h-10 px-3.5 text-xs font-semibold gap-1.5 cursor-pointer"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span>Edit Profile</span>
+              </Button>
+            )}
 
-            <Button
-              variant="outline"
-              onClick={() => setShowDelete(true)}
-              className="h-10 px-3 text-xs font-semibold gap-1.5 text-muted-foreground hover:text-destructive hover:border-destructive/30 cursor-pointer"
-              title="Delete Customer Account"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Delete</span>
-            </Button>
+            {canDelete && (
+              <Button
+                variant="outline"
+                onClick={() => setShowDelete(true)}
+                className="h-10 px-3 text-xs font-semibold gap-1.5 text-muted-foreground hover:text-destructive hover:border-destructive/30 cursor-pointer"
+                title="Delete Customer Account"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Delete</span>
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>

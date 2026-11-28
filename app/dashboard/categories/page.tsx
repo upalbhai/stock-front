@@ -91,9 +91,13 @@ function getContrastColor(hex: string): string {
 }
 
 export default function CategoriesPage() {
-  const { token } = useAuth();
+  const { token, hasPermission } = useAuth();
   const qc = useQueryClient();
   const timeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  const canCreate = hasPermission("categories", "create");
+  const canUpdate = hasPermission("categories", "update");
+  const canDelete = hasPermission("categories", "delete");
 
   const [showModal, setShowModal] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
@@ -316,14 +320,16 @@ export default function CategoriesPage() {
             {cooldownSeconds > 0 ? `Wait ${cooldownSeconds}s` : "Sync Catalog"}
           </Button>
 
-          <Button
-            id="create-category-btn"
-            onClick={() => openCreate("")}
-            className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Category</span>
-          </Button>
+          {canCreate && (
+            <Button
+              id="create-category-btn"
+              onClick={() => openCreate("")}
+              className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Category</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -554,58 +560,66 @@ export default function CategoriesPage() {
               </span>
             ),
           },
-          {
-            key: "actions",
-            header: "",
-            className: "text-right",
-            render: (cat: Category) => {
-              const isTop = !cat.parentId || cat.parentId === cat._id || !allCategoryIds.has(cat.parentId);
-              return (
-                <div className="flex items-center gap-1.5 justify-end">
-                  {isTop && (
-                    <Button
-                      variant="soft"
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openCreate(cat._id);
-                      }}
-                      id={`add-sub-${cat._id}`}
-                      className="h-9 px-2.5 text-xs font-medium gap-1"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      <span>Sub</span>
-                    </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openEdit(cat);
-                    }}
-                    id={`edit-cat-${cat._id}`}
-                    className="h-9 px-2.5 text-xs font-medium gap-1"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    <span>Edit</span>
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-9 px-2.5 text-xs font-medium text-destructive/80 hover:text-destructive hover:bg-destructive/10"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeleteId(cat._id);
-                    }}
-                    id={`delete-cat-${cat._id}`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              );
-            },
-          },
+          ...(canCreate || canUpdate || canDelete
+            ? [
+                {
+                  key: "actions",
+                  header: "",
+                  className: "text-right",
+                  render: (cat: Category) => {
+                    const isTop =
+                      !cat.parentId || cat.parentId === cat._id || !allCategoryIds.has(cat.parentId);
+                    return (
+                      <div className="flex items-center gap-1.5 justify-end">
+                        {isTop && canCreate && (
+                          <Button
+                            variant="soft"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openCreate(cat._id);
+                            }}
+                            id={`add-sub-${cat._id}`}
+                            className="h-9 px-2.5 text-xs font-medium gap-1"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            <span>Sub</span>
+                          </Button>
+                        )}
+                        {canUpdate && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEdit(cat);
+                            }}
+                            id={`edit-cat-${cat._id}`}
+                            className="h-9 px-2.5 text-xs font-medium gap-1"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-9 px-2.5 text-xs font-medium text-destructive/80 hover:text-destructive hover:bg-destructive/10"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteId(cat._id);
+                            }}
+                            id={`delete-cat-${cat._id}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  },
+                },
+              ]
+            : []),
         ]}
         renderSubComponent={(cat: Category) => {
           const children = allCategories.filter((c) => c.parentId === cat._id && c._id !== cat._id);
@@ -624,21 +638,25 @@ export default function CategoriesPage() {
                     {children.length} {children.length === 1 ? "Subcategory" : "Subcategories"}
                   </Badge>
                 </div>
-                <Button
-                  variant="soft"
-                  size="sm"
-                  onClick={() => openCreate(cat._id)}
-                  className="h-8 px-2.5 text-xs font-medium gap-1"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Add Subcategory</span>
-                </Button>
+                {canCreate && (
+                  <Button
+                    variant="soft"
+                    size="sm"
+                    onClick={() => openCreate(cat._id)}
+                    className="h-8 px-2.5 text-xs font-medium gap-1"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Subcategory</span>
+                  </Button>
+                )}
               </div>
 
               {children.length === 0 ? (
                 <div className="p-4 rounded-lg bg-card/60 border border-border/60 text-center">
                   <p className="text-xs text-muted-foreground">
-                    No subcategories created under {cat.name} yet. Click "Add Subcategory" to create one.
+                    {canCreate
+                      ? `No subcategories created under ${cat.name} yet. Click "Add Subcategory" to create one.`
+                      : `No subcategories created under ${cat.name} yet.`}
                   </p>
                 </div>
               ) : (
@@ -675,24 +693,30 @@ export default function CategoriesPage() {
                         <span className="text-xs font-mono text-muted-foreground bg-muted/60 px-2 py-0.5 rounded">
                           Priority #{sub.sortOrder ?? 0}
                         </span>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                            onClick={() => openEdit(sub)}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-destructive/70 hover:text-destructive hover:bg-destructive/10"
-                            onClick={() => setDeleteId(sub._id)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
+                        {(canUpdate || canDelete) && (
+                          <div className="flex items-center gap-1">
+                            {canUpdate && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                onClick={() => openEdit(sub)}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                            {canDelete && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-destructive/70 hover:text-destructive hover:bg-destructive/10"
+                                onClick={() => setDeleteId(sub._id)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -705,7 +729,7 @@ export default function CategoriesPage() {
 
       {/* Create / Edit Category Modal */}
       <Modal
-        open={showModal}
+        open={showModal && (editId ? canUpdate : canCreate)}
         onClose={() => setShowModal(false)}
         title={editId ? "Edit Category" : "Create Category"}
         description="Configure visual attributes, parent hierarchy, and POS register layout."

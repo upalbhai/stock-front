@@ -48,13 +48,14 @@ import { usePOSPrinter } from "@/hooks/use-pos-printer";
 import type { ReceiptData } from "@/lib/pos-receipt";
 
 export function useBillingPage() {
-  const { user, token, outletId } = useAuth();
+  const { user, token, outletId, hasPermission } = useAuth();
   const businessProfile = useBusinessProfile();
   const hasWholesale = useFeature("wholesale_billing");
   const hasRetail = useFeature("retail_billing");
   const hasCustomers = useFeature("customers");
   const hasCreditKhata = useFeature("credit_khata");
   const hasGstInvoices = useFeature("gst_invoices");
+  const canReadCustomers = hasPermission("customers", "read");
   const { settings } = useSettings();
   const dispatch = useAppDispatch();
   const qc = useQueryClient();
@@ -72,10 +73,12 @@ export function useBillingPage() {
   const isKhataPayment =
     billing.paymentMethod === "credit" || billing.creditSale;
   const showCustomerSection =
-    hasCustomers || hasCreditKhata || isKhataPayment || isWholesale || billing.generateGstInvoice;
-  const paymentMethods = hasCreditKhata || billing.creditSale || isKhataPayment
-    ? PAYMENT_METHODS
-    : PAYMENT_METHODS.filter((m) => m.value !== "credit");
+    canReadCustomers &&
+    (hasCustomers || hasCreditKhata || isKhataPayment || isWholesale || billing.generateGstInvoice);
+  const paymentMethods =
+    canReadCustomers && (hasCreditKhata || billing.creditSale || isKhataPayment)
+      ? PAYMENT_METHODS
+      : PAYMENT_METHODS.filter((m) => m.value !== "credit");
 
   const timeoutRef = React.useRef<NodeJS.Timeout | null>(null);
   const catScrollRef = React.useRef<HTMLDivElement>(null);

@@ -63,6 +63,7 @@ type BillingPaymentModalProps = {
   submitPending: boolean;
   dispatch: any;
   onCheckout: () => void;
+  canCreateBill?: boolean;
 };
 
 export function BillingPaymentModal({
@@ -90,6 +91,7 @@ export function BillingPaymentModal({
   submitPending,
   dispatch,
   onCheckout,
+  canCreateBill = true,
 }: BillingPaymentModalProps) {
   const { user } = useAuth();
   const userCurrency = user?.currency || "INR";
@@ -515,7 +517,7 @@ export function BillingPaymentModal({
                   }
                   onCheckout();
                 }}
-                disabled={billing.items.length === 0 || submitPending || outletMissing}
+                disabled={billing.items.length === 0 || submitPending || outletMissing || !canCreateBill}
               >
                 {submitPending ? (
                   <>

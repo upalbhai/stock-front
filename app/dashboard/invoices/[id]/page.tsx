@@ -23,14 +23,17 @@ type InvoicePayload = {
 export default function InvoiceDetailPage() {
   const params = useParams();
   const id = params.id as string;
-  const { token } = useAuth();
+  const { token, hasPermission } = useAuth();
+  const canReadInvoices = hasPermission("invoices", "read");
+  const canPrintInvoices = hasPermission("invoices", "print");
+  const canExportInvoices = hasPermission("invoices", "export");
   const printRef = React.useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = React.useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["invoice", id],
     queryFn: () => getJson<InvoicePayload>(`/invoices/${id}`, token),
-    enabled: Boolean(token && id),
+    enabled: Boolean(token && id && canReadInvoices),
   });
 
   if (isLoading) {
@@ -79,30 +82,34 @@ export default function InvoiceDetailPage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Button
-            variant="outline"
-            className="h-10 px-4 text-xs font-semibold gap-1.5 cursor-pointer"
-            disabled={exporting}
-            onClick={async () => {
-              setExporting(true);
-              try {
-                await exportInvoicePdf(printRef.current, data.order.invoiceNumber);
-              } finally {
-                setExporting(false);
-              }
-            }}
-          >
-            <Download className="h-4 w-4" />
-            <span>{exporting ? "Generating PDF..." : "Download PDF"}</span>
-          </Button>
+          {canExportInvoices && (
+            <Button
+              variant="outline"
+              className="h-10 px-4 text-xs font-semibold gap-1.5 cursor-pointer"
+              disabled={exporting}
+              onClick={async () => {
+                setExporting(true);
+                try {
+                  await exportInvoicePdf(printRef.current, data.order.invoiceNumber);
+                } finally {
+                  setExporting(false);
+                }
+              }}
+            >
+              <Download className="h-4 w-4" />
+              <span>{exporting ? "Generating PDF..." : "Download PDF"}</span>
+            </Button>
+          )}
 
-          <Button
-            className="h-10 px-4 text-xs font-bold gap-1.5 shadow-xs cursor-pointer"
-            onClick={() => printGstInvoice()}
-          >
-            <Printer className="h-4 w-4" />
-            <span>Print Invoice</span>
-          </Button>
+          {canPrintInvoices && (
+            <Button
+              className="h-10 px-4 text-xs font-bold gap-1.5 shadow-xs cursor-pointer"
+              onClick={() => printGstInvoice()}
+            >
+              <Printer className="h-4 w-4" />
+              <span>Print Invoice</span>
+            </Button>
+          )}
         </div>
       </div>
 

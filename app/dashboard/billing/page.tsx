@@ -13,9 +13,15 @@ import { BillingPaymentModal } from "@/components/billing/billing-payment-modal"
 import { MobileCartBar } from "@/components/billing/mobile-cart-bar";
 import { useBillingPage } from "@/hooks/use-billing-page";
 import { useGlobalBarcodeScanner } from "@/hooks/use-global-barcode-scanner";
+import { useAuth } from "@/components/auth/auth-provider";
 
 export default function BillingPage() {
   const b = useBillingPage();
+  const { hasPermission } = useAuth();
+  const canCreateBill = hasPermission("billing", "create");
+  const canUpdateBill = hasPermission("billing", "update");
+  const canPrintBill = hasPermission("billing", "print");
+  const canCreateInvoice = hasPermission("invoices", "create");
   const [showPrinterSettings, setShowPrinterSettings] = useState(false);
 
   // Enable global physical barcode scanner listening on the entire billing page
@@ -26,14 +32,14 @@ export default function BillingPage() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F8") {
         e.preventDefault();
-        if (b.billing.items.length > 0) {
+        if (canCreateBill && b.billing.items.length > 0) {
           b.setShowPaymentView(true);
         }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [b.billing.items.length, b.setShowPaymentView]);
+  }, [canCreateBill, b.billing.items.length, b.setShowPaymentView]);
 
   const cartDispatch = {
     setBillingMode: (mode: Parameters<typeof b.setBillingMode>[0]) =>
@@ -67,7 +73,7 @@ export default function BillingPage() {
     isKhataPayment: b.isKhataPayment,
     showCustomerSection: b.showCustomerSection,
     hasCreditKhata: b.hasCreditKhata,
-    hasGstInvoices: b.hasGstInvoices,
+    hasGstInvoices: b.hasGstInvoices && canCreateInvoice,
     paymentMethods: b.paymentMethods,
     token: b.token,
     outletId: b.outletId,
@@ -91,8 +97,10 @@ export default function BillingPage() {
     setEditingPriceId: b.setEditingPriceId,
     setEditPriceValue: b.setEditPriceValue,
     onCheckout: b.handleCheckout,
-    onOpenPrinterSettings: () => setShowPrinterSettings(true),
+    onOpenPrinterSettings: canPrintBill ? () => setShowPrinterSettings(true) : undefined,
     printerConnected: b.printer.isConnected,
+    canCreateBill,
+    canUpdateBill,
   };
 
   return (

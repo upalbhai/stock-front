@@ -40,10 +40,12 @@ type InvoicePayload = {
 };
 
 export default function InvoicesPage() {
-  const { user, token, outletId } = useAuth();
+  const { user, token, outletId, hasPermission } = useAuth();
   const currency = user?.currency || "INR";
   const qc = useQueryClient();
   const hasGstInvoices = useFeature("gst_invoices");
+  const canReadInvoices = hasPermission("invoices", "read");
+  const canPrintInvoices = hasPermission("invoices", "print");
 
   const [query, setQuery] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -66,13 +68,13 @@ export default function InvoicesPage() {
         from: query.from || undefined,
         to: query.to || undefined,
       }),
-    enabled: Boolean(token) && hasGstInvoices,
+    enabled: Boolean(token) && hasGstInvoices && canReadInvoices,
   });
 
   const { data: printData } = useQuery({
     queryKey: ["invoice", printId],
     queryFn: () => getJson<InvoicePayload>(`/invoices/${printId}`, token),
-    enabled: Boolean(token && printId),
+    enabled: Boolean(token && printId && canReadInvoices),
   });
 
   const invoices = React.useMemo(() => {
@@ -110,6 +112,20 @@ export default function InvoicesPage() {
         <h1 className="text-xl font-bold text-foreground">GST Invoicing</h1>
         <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
           GST tax invoicing is not enabled on your current subscription plan.
+        </p>
+      </div>
+    );
+  }
+
+  if (!canReadInvoices) {
+    return (
+      <div className="rounded-2xl border border-border/70 bg-card p-10 text-center max-w-lg mx-auto my-12 shadow-sm">
+        <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary mx-auto flex items-center justify-center border border-primary/20 mb-4">
+          <FileText className="h-7 w-7" />
+        </div>
+        <h1 className="text-xl font-bold text-foreground">GST Tax Invoices</h1>
+        <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+          You do not have permission to view GST tax invoices. Contact your store owner or administrator.
         </p>
       </div>
     );
@@ -337,15 +353,17 @@ export default function InvoicesPage() {
             className: "text-right",
             render: (inv: Order) => (
               <div className="flex items-center gap-1.5 justify-end">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 px-2.5 text-xs font-semibold gap-1 cursor-pointer"
-                  onClick={() => setPrintId(inv._id)}
-                >
-                  <Printer className="h-3 w-3" />
-                  <span>Print</span>
-                </Button>
+                {canPrintInvoices && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 px-2.5 text-xs font-semibold gap-1 cursor-pointer"
+                    onClick={() => setPrintId(inv._id)}
+                  >
+                    <Printer className="h-3 w-3" />
+                    <span>Print</span>
+                  </Button>
+                )}
                 <Link href={APP_ROUTES.invoiceDetail(inv._id)}>
                   <Button
                     variant="ghost"
@@ -387,13 +405,15 @@ export default function InvoicesPage() {
               >
                 Close Preview
               </Button>
-              <Button
-                className="flex-1 h-10 font-bold gap-2 shadow-xs cursor-pointer"
-                onClick={() => printGstInvoice()}
-              >
-                <Printer className="h-4 w-4" />
-                <span>Print Official Invoice</span>
-              </Button>
+              {canPrintInvoices && (
+                <Button
+                  className="flex-1 h-10 font-bold gap-2 shadow-xs cursor-pointer"
+                  onClick={() => printGstInvoice()}
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>Print Official Invoice</span>
+                </Button>
+              )}
             </div>
           </div>
         )}

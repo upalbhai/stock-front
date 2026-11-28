@@ -30,6 +30,7 @@ import {
   ChevronRight,
   Eye,
   Store,
+  RotateCcw,
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -75,13 +76,24 @@ const VOID_PRESETS = [
   "Customer left without paying"
 ];
 
+const REFUND_PRESETS = [
+  "Customer returned items",
+  "Damaged or defective product",
+  "Wrong item billed",
+  "Overcharged / billing correction",
+  "Partial or full order return"
+];
+
 export default function OrdersPage() {
-  const { token, outletId, businessId, user } = useAuth();
+  const { token, outletId, businessId, user, hasPermission } = useAuth();
   const currency = user?.currency || "INR";
   const qc = useQueryClient();
   const hasHistory = useFeature("order_history");
   const hasGstInvoices = useFeature("gst_invoices");
-  const canVoid = useFeature("order_void") && (user?.role === "owner" || user?.role === "manager" || user?.role === "superadmin");
+  const canVoid = useFeature("order_void") && hasPermission("billing", "void");
+  const canRefund = hasPermission("billing", "refund");
+  const canPrint = hasPermission("billing", "print");
+  const canCreateInvoice = hasPermission("invoices", "create");
   const printer = usePOSPrinter(token);
 
   const [query, setQuery] = useQueryStates({
@@ -96,6 +108,8 @@ export default function OrdersPage() {
 
   const [voidTarget, setVoidTarget] = React.useState<Order | null>(null);
   const [voidReason, setVoidReason] = React.useState("");
+  const [refundTarget, setRefundTarget] = React.useState<Order | null>(null);
+  const [refundReason, setRefundReason] = React.useState("");
   const [viewOrderId, setViewOrderId] = React.useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = React.useState(false);
 
@@ -164,6 +178,20 @@ export default function OrdersPage() {
       toast.success("Order voided and stock restored successfully");
     },
     onError: (err) => toast.error(getErrorMessage(err, "Failed to void order"))
+  });
+
+  const refundMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      orderService.refundOrder(id, reason, token),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["customers"] });
+      setRefundTarget(null);
+      setRefundReason("");
+      toast.success("Order refunded and stock restored successfully");
+    },
+    onError: (err) => toast.error(getErrorMessage(err, "Failed to refund order"))
   });
 
   const generateInvoiceMutation = useMutation({
@@ -849,16 +877,31 @@ export default function OrdersPage() {
                   <span className="hidden sm:inline">Receipt</span>
                 </Button>
 
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 px-2 text-xs font-semibold hover:bg-muted/60 text-foreground"
-                  onClick={() => handlePrintOrder(o)}
-                  title="Reprint Bill"
-                >
-                  <Printer className="h-3.5 w-3.5 sm:mr-1 text-muted-foreground" />
-                  <span className="hidden sm:inline">Reprint</span>
-                </Button>
+                {canPrint && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2 text-xs font-semibold hover:bg-muted/60 text-foreground"
+                    onClick={() => handlePrintOrder(o)}
+                    title="Reprint Bill"
+                  >
+                    <Printer className="h-3.5 w-3.5 sm:mr-1 text-muted-foreground" />
+                    <span className="hidden sm:inline">Reprint</span>
+                  </Button>
+                )}
+
+                {canRefund && o.status === "completed" && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2 text-xs font-semibold text-amber-600 hover:bg-amber-500/10"
+                    onClick={() => setRefundTarget(o)}
+                    title="Refund this bill"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 sm:mr-1" />
+                    <span className="hidden sm:inline">Refund</span>
+                  </Button>
+                )}
 
                 {canVoid && o.status === "completed" && (
                   <Button
@@ -1083,7 +1126,7 @@ export default function OrdersPage() {
                   </Button>
                 )}
 
-                {hasGstInvoices && !orderDetailsData.order.invoiceNumber && orderDetailsData.order.tax > 0 && orderDetailsData.order.status === "completed" && (
+                {canCreateInvoice && hasGstInvoices && !orderDetailsData.order.invoiceNumber && orderDetailsData.order.tax > 0 && orderDetailsData.order.status === "completed" && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -1095,15 +1138,31 @@ export default function OrdersPage() {
                   </Button>
                 )}
 
-                <Button
-                  size="sm"
-                  className="h-10 px-4 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5"
-                  onClick={() => handlePrintOrder(orderDetailsData.order)}
-                  disabled={printer.status === "printing"}
-                >
-                  <Printer className="h-4 w-4" />
-                  <span>Reprint POS Bill</span>
-                </Button>
+                {canRefund && orderDetailsData.order.status === "completed" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-10 px-3 text-xs font-semibold border-amber-500/30 text-amber-600 hover:bg-amber-500/10"
+                    onClick={() => {
+                      setRefundTarget(orderDetailsData.order);
+                      setViewOrderId(null);
+                    }}
+                  >
+                    <RotateCcw className="h-4 w-4 mr-1.5" /> Refund Bill
+                  </Button>
+                )}
+
+                {canPrint && (
+                  <Button
+                    size="sm"
+                    className="h-10 px-4 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5"
+                    onClick={() => handlePrintOrder(orderDetailsData.order)}
+                    disabled={printer.status === "printing"}
+                  >
+                    <Printer className="h-4 w-4" />
+                    <span>Reprint POS Bill</span>
+                  </Button>
+                )}
               </div>
             </div>
           </div>
@@ -1187,6 +1246,83 @@ export default function OrdersPage() {
               onClick={() => voidTarget && voidMutation.mutate({ id: voidTarget._id, reason: voidReason.trim() })}
             >
               {voidMutation.isPending ? "Voiding Order..." : "Confirm & Void Bill"}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Refund Bill Confirmation Modal */}
+      <Modal
+        open={!!refundTarget}
+        onClose={() => { setRefundTarget(null); setRefundReason(""); }}
+        title="Refund Bill Confirmation"
+        size="md"
+      >
+        <div className="space-y-4 pt-1">
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-700 dark:text-amber-400">
+            <p className="font-bold text-sm flex items-center gap-1.5">
+              <RotateCcw className="h-4 w-4" />
+              Refund & Stock Restoration
+            </p>
+            <p className="mt-1 opacity-90 leading-relaxed">
+              Bill <strong>{refundTarget?.orderNumber}</strong> ({formatCurrency(refundTarget?.total || 0, currency)}) will be marked as refunded.
+              Inventory quantities for billed items will be restored automatically to the outlet stock.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+              Quick Reason Selection
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {REFUND_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setRefundReason(preset)}
+                  className={cn(
+                    "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer text-left",
+                    refundReason === preset
+                      ? "border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-400 font-bold"
+                      : "border-border/80 bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                  )}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+              Refund Reason *
+            </label>
+            <Input
+              value={refundReason}
+              onChange={(e) => setRefundReason(e.target.value)}
+              placeholder="e.g. Customer returned unopened item"
+              minLength={2}
+              required
+              className="h-10 text-xs"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border/70">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 px-4"
+              onClick={() => { setRefundTarget(null); setRefundReason(""); }}
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              className="h-10 px-4 font-bold bg-amber-600 hover:bg-amber-700 text-white"
+              disabled={refundReason.trim().length < 2 || refundMutation.isPending}
+              onClick={() => refundTarget && refundMutation.mutate({ id: refundTarget._id, reason: refundReason.trim() })}
+            >
+              {refundMutation.isPending ? "Refunding..." : "Confirm & Refund Bill"}
             </Button>
           </div>
         </div>

@@ -105,6 +105,8 @@ type BillingCartPanelProps = {
   onProceedToPayment?: () => void;
   onOpenPrinterSettings?: () => void;
   printerConnected?: boolean;
+  canCreateBill?: boolean;
+  canUpdateBill?: boolean;
 };
 
 export function BillingCartPanel({
@@ -142,6 +144,8 @@ export function BillingCartPanel({
   onProceedToPayment,
   onOpenPrinterSettings,
   printerConnected,
+  canCreateBill = true,
+  canUpdateBill = true,
 }: BillingCartPanelProps) {
   const { user } = useAuth();
   const userCurrency = user?.currency || "INR";
@@ -223,6 +227,7 @@ export function BillingCartPanel({
                 editPriceValue={editPriceValue}
                 onEditPriceValue={setEditPriceValue}
                 onStartEdit={() => {
+                  if (!canUpdateBill) return;
                   setEditingPriceId(item.cartLineId);
                   setEditPriceValue(String(item.price));
                 }}
@@ -301,50 +306,52 @@ export function BillingCartPanel({
           </div>
 
           {/* Discount Section with Quick Buttons */}
-          <div className="space-y-1.5 rounded-xl border border-border/60 bg-muted/20 p-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-foreground flex items-center gap-1">
-                <Tag className="h-3 w-3 text-primary" />
-                Discount
-              </span>
-              <div className="relative">
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-muted-foreground">
-                  {userCurrency}
+          {canUpdateBill && (
+            <div className="space-y-1.5 rounded-xl border border-border/60 bg-muted/20 p-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-foreground flex items-center gap-1">
+                  <Tag className="h-3 w-3 text-primary" />
+                  Discount
                 </span>
-                <Input
-                  type="number"
-                  min={0}
-                  value={billing.discount || ""}
-                  onChange={(e) => dispatch.setDiscount(Number(e.target.value))}
-                  className="h-7.5 w-24 pl-8 pr-2 text-right font-mono text-xs font-bold bg-background rounded-lg border-border"
-                  placeholder="0"
-                />
+                <div className="relative">
+                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-muted-foreground">
+                    {userCurrency}
+                  </span>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={billing.discount || ""}
+                    onChange={(e) => dispatch.setDiscount(Number(e.target.value))}
+                    className="h-7.5 w-24 pl-8 pr-2 text-right font-mono text-xs font-bold bg-background rounded-lg border-border"
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+
+              {/* Quick Discount Percent Pills */}
+              <div className="flex items-center gap-1.5 pt-0.5">
+                {[5, 10, 15].map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => handleQuickPercentDiscount(pct)}
+                    className="flex-1 rounded-md border border-border/70 bg-background/80 py-0.5 text-[10px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    {pct}%
+                  </button>
+                ))}
+                {billing.discount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => dispatch.setDiscount(0)}
+                    className="rounded-md border border-destructive/20 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-bold text-destructive hover:bg-destructive/20 transition-colors cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
               </div>
             </div>
-
-            {/* Quick Discount Percent Pills */}
-            <div className="flex items-center gap-1.5 pt-0.5">
-              {[5, 10, 15].map((pct) => (
-                <button
-                  key={pct}
-                  type="button"
-                  onClick={() => handleQuickPercentDiscount(pct)}
-                  className="flex-1 rounded-md border border-border/70 bg-background/80 py-0.5 text-[10px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
-                >
-                  {pct}%
-                </button>
-              ))}
-              {billing.discount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => dispatch.setDiscount(0)}
-                  className="rounded-md border border-destructive/20 bg-destructive/10 px-1.5 py-0.5 text-[10px] font-bold text-destructive hover:bg-destructive/20 transition-colors cursor-pointer"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-          </div>
+          )}
 
           {/* GST Tax Control */}
           {(isWholesale || billing.taxEnabled) && (
@@ -473,15 +480,17 @@ export function BillingCartPanel({
           )}
 
           {/* Proceed to Payment Action Button */}
-          <Button
-            type="button"
-            className="h-11 flex-1 gap-2 rounded-xl text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs active:scale-[0.99] cursor-pointer"
-            onClick={() => onProceedToPayment?.()}
-            disabled={billing.items.length === 0}
-          >
-            <span>Proceed to Payment</span>
-            <ArrowRight className="h-4 w-4" />
-          </Button>
+          {canCreateBill && (
+            <Button
+              type="button"
+              className="h-11 flex-1 gap-2 rounded-xl text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs active:scale-[0.99] cursor-pointer"
+              onClick={() => onProceedToPayment?.()}
+              disabled={billing.items.length === 0}
+            >
+              <span>Proceed to Payment</span>
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          )}
         </div>
 
         {/* Status Alerts */}
