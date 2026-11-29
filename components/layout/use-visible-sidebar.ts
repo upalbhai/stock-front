@@ -69,7 +69,7 @@ export function useVisibleSidebarGroups(): SidebarGroupDef[] {
       enabledFeatures: user?.enabledFeatures,
     };
 
-    if (role === "superadmin" && !impersonating) {
+    if (role === "superadmin") {
       return filterGroups(adminSidebarGroups, role, user?.customPermissions, featureFlags, hasPermission);
     }
     if (role === "agent") {
@@ -111,7 +111,7 @@ export function useCanAccessItem(item: SidebarItem): boolean {
     !item.permission ||
     item.permission.actions.some((action) => hasPermission(item.permission!.module, action));
 
-  if (role === "superadmin" && !impersonating) {
+  if (role === "superadmin") {
     if (!item.roles.includes("superadmin")) return false;
     return featureEnabled(item.feature) && permissionAllowed;
   }

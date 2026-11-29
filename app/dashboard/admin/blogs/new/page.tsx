@@ -17,10 +17,9 @@ export default function NewBlogPage() {
   const canPublish = hasPermission("blogs", "publish");
 
   const createMutation = useMutation({
-    mutationFn: async (data: Partial<BlogPost>) => {
+    mutationFn: async ({ formData, status }: { formData: FormData; status: "draft" | "published" }) => {
       // Gap #1/8: Always create as draft first: backend also enforces this
-      const { status, ...draftData } = data;
-      const createRes = await blogService.createBlog(draftData, token);
+      const createRes = await blogService.createBlog(formData, token);
       const postId = createRes.data?.post?._id;
 
       // If user intended to publish AND has publish permission, call /publish after create
@@ -45,8 +44,8 @@ export default function NewBlogPage() {
   return (
     <div className="space-y-4 animate-in fade-in duration-300">
       <BlogEditor 
-        onSave={async (data) => {
-          await createMutation.mutateAsync(data);
+        onSave={async (formData, status) => {
+          await createMutation.mutateAsync({ formData, status });
         }}
         isSaving={createMutation.isPending}
         canPublish={canPublish}

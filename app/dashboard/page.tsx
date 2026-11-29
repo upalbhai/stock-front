@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useFeature } from "@/hooks/useFeature";
@@ -1562,9 +1563,36 @@ function DashboardHome({ token, outletId }: { token: string; outletId: string | 
 }
 
 export default function HomePage() {
-  const { token, outletId } = useAuth();
+  const { user, token, outletId } = useAuth();
+  const router = useRouter();
 
-  if (!token) return null;
+  React.useEffect(() => {
+    if (!user) return;
+    if (user.role === "superadmin") {
+      const perms = user.customPermissions || [];
+      if (perms.length > 0 && !perms.some((p) => p.module === "dashboard")) {
+        const firstModule = perms[0]?.module;
+        const moduleRouteMap: Record<string, string> = {
+          blogs: APP_ROUTES.ADMIN_BLOGS,
+          businesses: APP_ROUTES.ADMIN_BUSINESSES,
+          users: APP_ROUTES.ADMIN_USERS,
+          subscriptions: APP_ROUTES.ADMIN_SUBSCRIPTIONS,
+          plans: APP_ROUTES.ADMIN_PLANS,
+          payments: APP_ROUTES.ADMIN_PAYMENTS,
+          agents: APP_ROUTES.ADMIN_AGENTS,
+          audit_logs: APP_ROUTES.ADMIN_AUDIT_LOGS,
+          settings: APP_ROUTES.ADMIN_SETTINGS,
+        };
+        router.replace(moduleRouteMap[firstModule] || APP_ROUTES.ADMIN);
+      } else {
+        router.replace(APP_ROUTES.ADMIN);
+      }
+    } else if (user.role === "agent") {
+      router.replace(APP_ROUTES.AGENT);
+    }
+  }, [user, router]);
+
+  if (!token || user?.role === "superadmin" || user?.role === "agent") return null;
 
   return <DashboardHome token={token} outletId={outletId} />;
 }

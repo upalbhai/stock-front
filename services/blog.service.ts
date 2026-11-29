@@ -17,10 +17,10 @@ export const blogService = {
   getAdminBlogById: async (id: string, token?: string | null) => {
     return getJson<{ post: BlogPost }>(`/admin/blogs/${id}`, token);
   },
-  createBlog: async (data: Partial<BlogPost>, token?: string | null) => {
+  createBlog: async (data: FormData | Partial<BlogPost>, token?: string | null) => {
     return apiFetch<ApiResponse<{ post: BlogPost }>>("/admin/blogs", { method: "POST", body: data, token });
   },
-  updateBlog: async (id: string, data: Partial<BlogPost>, token?: string | null) => {
+  updateBlog: async (id: string, data: FormData | Partial<BlogPost>, token?: string | null) => {
     return apiFetch<ApiResponse<{ post: BlogPost }>>(`/admin/blogs/${id}`, { method: "PATCH", body: data, token });
   },
   publishBlog: async (id: string, token?: string | null) => {

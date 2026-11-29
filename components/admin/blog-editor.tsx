@@ -86,7 +86,7 @@ function resolveBlogImageUrl(url?: string): string {
 
 interface BlogEditorProps {
   initialData?: Partial<BlogPost>;
-  onSave: (data: Partial<BlogPost>) => Promise<void>;
+  onSave: (data: FormData, status: "draft" | "published") => Promise<void>;
   isSaving: boolean;
   canPublish?: boolean;
 }
@@ -108,6 +108,7 @@ export function BlogEditor({
   const [tagInput, setTagInput] = React.useState("");
   const [isUploadingCover, setIsUploadingCover] = React.useState(false);
   const [localCoverPreview, setLocalCoverPreview] = React.useState<string | null>(null);
+  const [coverFile, setCoverFile] = React.useState<File | null>(null);
   const [copiedUrl, setCopiedUrl] = React.useState(false);
 
   const [form, setForm] = React.useState<Partial<BlogPost>>({
@@ -239,7 +240,7 @@ export function BlogEditor({
     setForm((f) => ({ ...f, tags: f.tags?.filter((t) => t !== tag) }));
   };
 
-  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCoverUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
@@ -248,27 +249,35 @@ export function BlogEditor({
       return;
     }
 
-    // Immediately display local preview so user sees the image with zero delay
+    // Store File for FormData submission and display local preview immediately
     const objectUrl = URL.createObjectURL(file);
+    setCoverFile(file);
     setLocalCoverPreview(objectUrl);
     setForm((f) => ({ ...f, coverImage: objectUrl }));
+    e.target.value = "";
+  };
 
-    try {
-      setIsUploadingCover(true);
-      const formData = new FormData();
-      formData.append("image", file);
-      const res = await blogService.uploadBlogImage(formData, token);
-      const rawUrl = (res as any)?.data?.url || (res as any)?.url || "";
-      // Strip any host prefix (e.g. http://minihisab.com) so it is clean relative /uploads/blog/...
-      const cleanUrl = rawUrl ? rawUrl.replace(/^https?:\/\/[^\/]+/, "") : objectUrl;
-      setForm((f) => ({ ...f, coverImage: cleanUrl }));
-      toast.success("Cover image uploaded");
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to upload cover image"));
-    } finally {
-      setIsUploadingCover(false);
-      e.target.value = "";
+  const buildFormDataPayload = () => {
+    const fd = new FormData();
+    fd.append("title", (form.title || "").trim());
+    fd.append("slug", (form.slug || "").trim());
+    fd.append("excerpt", form.excerpt || "");
+    fd.append("content", form.content || "");
+    fd.append("seoTitle", form.seoTitle || "");
+    fd.append("seoDescription", form.seoDescription || "");
+    fd.append("canonicalUrl", form.canonicalUrl || "");
+    fd.append("noindex", String(Boolean(form.noindex)));
+    fd.append("tags", JSON.stringify(form.tags || []));
+
+    if (coverFile) {
+      fd.append("image", coverFile);
+    } else if (form.coverImage && !form.coverImage.startsWith("blob:")) {
+      fd.append("coverImage", form.coverImage);
+    } else if (!form.coverImage) {
+      fd.append("coverImage", "");
     }
+
+    return fd;
   };
 
   const handleTinyMceImageUpload = async (blobInfo: any): Promise<string> => {
@@ -342,7 +351,7 @@ export function BlogEditor({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => onSave({ ...form, status: "draft" })}
+              onClick={() => onSave(buildFormDataPayload(), "draft")}
               disabled={isSaving}
               className="h-7 sm:h-8 gap-1.5 px-2.5 sm:px-3 text-xs font-medium cursor-pointer shadow-2xs hover:bg-accent"
             >
@@ -355,10 +364,10 @@ export function BlogEditor({
                 variant="default"
                 size="sm"
                 onClick={() =>
-                  onSave({
-                    ...form,
-                    status: form.status === "published" ? "draft" : "published",
-                  })
+                  onSave(
+                    buildFormDataPayload(),
+                    form.status === "published" ? "draft" : "published"
+                  )
                 }
                 disabled={isSaving}
                 className="h-7 sm:h-8 gap-1.5 px-3 sm:px-3.5 text-xs font-semibold cursor-pointer shadow-2xs"
@@ -811,6 +820,7 @@ export function BlogEditor({
                 <button
                   type="button"
                   onClick={() => {
+                    setCoverFile(null);
                     setLocalCoverPreview(null);
                     setForm((f) => ({ ...f, coverImage: "" }));
                   }}

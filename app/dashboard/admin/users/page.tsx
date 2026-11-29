@@ -348,6 +348,25 @@ export default function AdminUsersPage() {
       toast.success(`Logged in as ${targetUser.name}`);
       if (targetUser.role === "agent") {
         window.location.href = "/dashboard/agent";
+      } else if (targetUser.role === "superadmin") {
+        const perms = targetUser.customPermissions || [];
+        if (perms.length > 0 && !perms.some((p: any) => p.module === "dashboard")) {
+          const firstModule = perms[0]?.module;
+          const moduleRouteMap: Record<string, string> = {
+            blogs: APP_ROUTES.ADMIN_BLOGS,
+            businesses: APP_ROUTES.ADMIN_BUSINESSES,
+            users: APP_ROUTES.ADMIN_USERS,
+            subscriptions: APP_ROUTES.ADMIN_SUBSCRIPTIONS,
+            plans: APP_ROUTES.ADMIN_PLANS,
+            payments: APP_ROUTES.ADMIN_PAYMENTS,
+            agents: APP_ROUTES.ADMIN_AGENTS,
+            audit_logs: APP_ROUTES.ADMIN_AUDIT_LOGS,
+            settings: APP_ROUTES.ADMIN_SETTINGS,
+          };
+          window.location.href = moduleRouteMap[firstModule] || APP_ROUTES.ADMIN;
+        } else {
+          window.location.href = APP_ROUTES.ADMIN;
+        }
       } else {
         window.location.href = APP_ROUTES.DASHBOARD;
       }

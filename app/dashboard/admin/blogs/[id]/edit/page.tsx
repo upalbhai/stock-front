@@ -32,7 +32,7 @@ export default function EditBlogPage({ params }: { params: { id: string } }) {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (data: Partial<BlogPost>) => blogService.updateBlog(params.id, data, token),
+    mutationFn: (formData: FormData) => blogService.updateBlog(params.id, formData, token),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["admin-blogs"] });
       qc.invalidateQueries({ queryKey: ["admin-blog", params.id] });
@@ -44,13 +44,11 @@ export default function EditBlogPage({ params }: { params: { id: string } }) {
     onError: (err) => toast.error(getErrorMessage(err))
   });
 
-  const handleSave = async (formData: Partial<BlogPost>) => {
+  const handleSave = async (formData: FormData, newStatus: "draft" | "published") => {
     try {
-      const newStatus = formData.status;
       const statusChanged = initialData && newStatus !== initialData.status;
-      
-      const { status, ...updateData } = formData;
-      await updateMutation.mutateAsync(updateData);
+
+      await updateMutation.mutateAsync(formData);
       
       if (statusChanged) {
         if (newStatus === "published") {
