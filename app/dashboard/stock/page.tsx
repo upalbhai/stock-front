@@ -249,9 +249,15 @@ const ENTRY_TYPE_OPTIONS = [
 ] as const;
 
 export default function StockPage() {
-  const { user, token, outletId } = useAuth();
+  const { user, token, outletId, hasPermission } = useAuth();
   const currency = user?.currency || "INR";
   const hasPackaging = useFeature("packaging_units");
+  const canReadInventory = hasPermission("inventory", "read");
+  const canModifyInventory = hasPermission("inventory", "update") || hasPermission("inventory", "create");
+  const canAccessTransfers =
+    hasPermission("stock_transfers", "read") ||
+    hasPermission("stock_transfers", "create") ||
+    hasPermission("stock_transfers", "approve");
   const qc = useQueryClient();
   const router = useRouter();
 
@@ -298,13 +304,13 @@ export default function StockPage() {
     queryKey: ["products", outletId, query.prodSearch, query.prodPage, query.prodLimit],
     queryFn: () => getJsonWithMeta<Product[]>("/products", token, { outletId: outletId ?? undefined, search: query.prodSearch || undefined, page: query.prodPage, limit: query.prodLimit }),
     // enable when we have a token and the tab needs it
-    enabled: Boolean(token) && activeTab !== "history"
+    enabled: Boolean(token) && activeTab !== "history" && canReadInventory
   });
 
   const { data: summaryData } = useQuery({
     queryKey: ["stock-summary", outletId],
     queryFn: () => getJson<StockSummary>("/stock/summary", token, { outletId: outletId ?? undefined }),
-    enabled: Boolean(token && outletId) && activeTab === "overview"
+    enabled: Boolean(token && outletId) && activeTab === "overview" && canReadInventory
   });
 
   const { data: historyData, isLoading: loadingHistory, refetch: refetchHistory } = useQuery({
@@ -320,7 +326,7 @@ export default function StockPage() {
         page: query.historyPage,
         limit: query.historyLimit
       }),
-    enabled: Boolean(token && outletId) && activeTab === "history"
+    enabled: Boolean(token && outletId) && activeTab === "history" && canReadInventory
   });
 
 
@@ -379,7 +385,10 @@ export default function StockPage() {
   const historyTotal = historyData?.total ?? 0;
   const historySummary = historyData?.summary;
   const historyTotalPages = Math.ceil(historyTotal / query.historyLimit) || 1;
-  const historyColumns = React.useMemo(() => buildHistoryColumns(currency, (e) => setDeleteEntryId(e._id)), []);
+  const historyColumns = React.useMemo(
+    () => buildHistoryColumns(currency, canModifyInventory ? (e) => setDeleteEntryId(e._id) : undefined),
+    [currency, canModifyInventory]
+  );
 
   const prodMeta = prodData?.meta?.pagination;
   const prodTotal = prodMeta?.total ?? products.length;
@@ -601,16 +610,18 @@ export default function StockPage() {
             Monitor real-time stock balances, inventory transfers, batch purchases, and shrinkage logs.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            className="h-10 px-3.5 text-xs font-semibold gap-1.5 cursor-pointer"
-            onClick={() => router.push("/dashboard/stock/transfers")}
-          >
-            <ArrowLeftRight className="h-4 w-4" />
-            <span>Inter-Outlet Transfers</span>
-          </Button>
-        </div>
+        {canAccessTransfers && (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              className="h-10 px-3.5 text-xs font-semibold gap-1.5 cursor-pointer"
+              onClick={() => router.push("/dashboard/stock/transfers")}
+            >
+              <ArrowLeftRight className="h-4 w-4" />
+              <span>Inter-Outlet Transfers</span>
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Tabs Menu */}
@@ -630,13 +641,15 @@ export default function StockPage() {
             <History className="h-3.5 w-3.5" />
             <span>Movement History</span>
           </TabsTrigger>
-          <TabsTrigger
-            value="start-of-day"
-            className="text-xs px-3.5 py-1.5 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all gap-1.5 cursor-pointer"
-          >
-            <Play className="h-3.5 w-3.5" />
-            <span>Start of Day Count</span>
-          </TabsTrigger>
+          {canModifyInventory && (
+            <TabsTrigger
+              value="start-of-day"
+              className="text-xs px-3.5 py-1.5 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all gap-1.5 cursor-pointer"
+            >
+              <Play className="h-3.5 w-3.5" />
+              <span>Start of Day Count</span>
+            </TabsTrigger>
+          )}
         </TabsList>
       </Tabs>
 
@@ -712,14 +725,19 @@ export default function StockPage() {
                 )
               },
               { key: "lowStockThreshold", header: "Low Stock Alert" },
-              {
-                key: "actions", header: "",
-                render: (p) => (
-                  <Button variant="outline" size="sm" onClick={() => openAdjustModal(p)}>
-                    Adjust Stock
-                  </Button>
-                )
-              }
+              ...(canModifyInventory
+                ? [
+                    {
+                      key: "actions",
+                      header: "",
+                      render: (p: Product) => (
+                        <Button variant="outline" size="sm" onClick={() => openAdjustModal(p)}>
+                          Adjust Stock
+                        </Button>
+                      )
+                    }
+                  ]
+                : [])
             ]}
           />
         </div>
@@ -857,7 +875,7 @@ export default function StockPage() {
 
 
       {/* MODAL: Quick Adjust Stock */}
-      <Modal open={showAdjustModal} onClose={() => setShowAdjustModal(false)} title="Adjust Stock Inventory" size={isStockInEntry ? "lg" : usePackagingEntry ? "md" : "sm"}>
+      <Modal open={showAdjustModal && canModifyInventory} onClose={() => setShowAdjustModal(false)} title="Adjust Stock Inventory" size={isStockInEntry ? "lg" : usePackagingEntry ? "md" : "sm"}>
         <form onSubmit={handleAdjustSubmit} className="space-y-4">
           <div>
             <p className="text-sm font-semibold">{selectedProduct?.name}</p>

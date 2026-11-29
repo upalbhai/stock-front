@@ -52,7 +52,6 @@ const MODULE_GROUPS: ModuleGroup[] = [
       { key: "billing", label: "Billing & Register", actions: ["create", "read", "update", "refund", "void", "print"] },
       { key: "invoices", label: "GST Tax Invoices", actions: ["create", "read", "print", "export"] },
       { key: "customers", label: "Customer Khata Accounts", actions: ["create", "read", "update", "delete", "collect"] },
-      { key: "transactions", label: "Cash Transactions", actions: ["read", "export"] },
     ],
   },
   {
@@ -111,7 +110,11 @@ const MODULE_ICONS: Record<string, string> = {
 };
 
 export default function RolesPage() {
-  const { token } = useAuth();
+  const { token, hasPermission } = useAuth();
+  const canReadRoles = hasPermission("roles", "read");
+  const canCreateRole = hasPermission("roles", "create");
+  const canUpdateRole = hasPermission("roles", "update");
+  const canDeleteRole = hasPermission("roles", "delete");
   const qc = useQueryClient();
   const [showModal, setShowModal] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
@@ -121,7 +124,7 @@ export default function RolesPage() {
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["roles"],
     queryFn: () => roleService.getRoles(token),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && canReadRoles,
   });
 
   const saveMutation = useMutation({
@@ -233,14 +236,16 @@ export default function RolesPage() {
           </p>
         </div>
 
-        <Button
-          id="create-role-btn"
-          onClick={openCreate}
-          className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Create Custom Role</span>
-        </Button>
+        {canCreateRole && (
+          <Button
+            id="create-role-btn"
+            onClick={openCreate}
+            className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Create Custom Role</span>
+          </Button>
+        )}
       </div>
 
       {/* Overview KPI Cards */}
@@ -375,43 +380,49 @@ export default function RolesPage() {
               </div>
             ),
           },
-          {
-            key: "actions",
-            header: "",
-            className: "text-right",
-            render: (role) => (
-              <div className="flex items-center justify-end gap-1.5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 px-2.5 text-xs font-semibold gap-1 cursor-pointer"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openEdit(role);
-                  }}
-                  id={`edit-role-${role._id}`}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  <span>Edit</span>
-                </Button>
-                {!role.isSystem && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:border-destructive/30 cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeleteId(role._id);
-                    }}
-                    id={`delete-role-${role._id}`}
-                    title="Delete Role"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                )}
-              </div>
-            ),
-          },
+          ...(canUpdateRole || canDeleteRole
+            ? [
+                {
+                  key: "actions",
+                  header: "",
+                  className: "text-right",
+                  render: (role: Role) => (
+                    <div className="flex items-center justify-end gap-1.5">
+                      {canUpdateRole && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 px-2.5 text-xs font-semibold gap-1 cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEdit(role);
+                          }}
+                          id={`edit-role-${role._id}`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>Edit</span>
+                        </Button>
+                      )}
+                      {canDeleteRole && !role.isSystem && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:border-destructive/30 cursor-pointer"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteId(role._id);
+                          }}
+                          id={`delete-role-${role._id}`}
+                          title="Delete Role"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  ),
+                },
+              ]
+            : []),
         ]}
         renderSubComponent={(role) => (
           <div className="p-4 bg-muted/20 border-t border-border/40 space-y-3">
@@ -456,7 +467,7 @@ export default function RolesPage() {
 
       {/* Role Create / Edit Modal */}
       <Modal
-        open={showModal}
+        open={showModal && (editId ? canUpdateRole : canCreateRole)}
         onClose={() => setShowModal(false)}
         title={editId ? "Edit Role & Permissions" : "Create Security Role"}
         description="Set authorized functional areas and operational privileges for this user role."

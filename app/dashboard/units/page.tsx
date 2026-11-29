@@ -19,7 +19,11 @@ import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
 import { cn } from "@/lib/utils";
 
 export default function UnitsPage() {
-  const { token } = useAuth();
+  const { token, hasPermission } = useAuth();
+  const canReadUnits = hasPermission("units", "read");
+  const canCreateUnit = hasPermission("units", "create");
+  const canUpdateUnit = hasPermission("units", "update");
+  const canDeleteUnit = hasPermission("units", "delete");
   const qc = useQueryClient();
   const [showModal, setShowModal] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
@@ -43,7 +47,7 @@ export default function UnitsPage() {
         limit: query.limit,
         search: query.search || undefined,
       }),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && canReadUnits,
   });
 
   const saveMutation = useMutation({
@@ -122,14 +126,16 @@ export default function UnitsPage() {
           </p>
         </div>
 
-        <Button
-          id="create-unit-btn"
-          onClick={openCreate}
-          className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add Measurement Unit</span>
-        </Button>
+        {canCreateUnit && (
+          <Button
+            id="create-unit-btn"
+            onClick={openCreate}
+            className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add Measurement Unit</span>
+          </Button>
+        )}
       </div>
 
       {/* KPI Stats Grid */}
@@ -255,41 +261,49 @@ export default function UnitsPage() {
               </span>
             ),
           },
-          {
-            key: "actions",
-            header: "",
-            className: "text-right",
-            render: (u) => (
-              <div className="flex items-center justify-end gap-1.5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
-                  onClick={() => openEdit(u)}
-                  id={`edit-unit-${u._id}`}
-                  title="Edit Unit"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:border-destructive/30 cursor-pointer"
-                  onClick={() => setDeleteId(u._id)}
-                  id={`delete-unit-${u._id}`}
-                  title="Delete Unit"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            ),
-          },
+          ...(canUpdateUnit || canDeleteUnit
+            ? [
+                {
+                  key: "actions",
+                  header: "",
+                  className: "text-right",
+                  render: (u: Unit) => (
+                    <div className="flex items-center justify-end gap-1.5">
+                      {canUpdateUnit && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
+                          onClick={() => openEdit(u)}
+                          id={`edit-unit-${u._id}`}
+                          title="Edit Unit"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {canDeleteUnit && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:border-destructive/30 cursor-pointer"
+                          onClick={() => setDeleteId(u._id)}
+                          id={`delete-unit-${u._id}`}
+                          title="Delete Unit"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
 
       {/* Add / Edit Unit Modal */}
       <Modal
-        open={showModal}
+        open={showModal && (editId ? canUpdateUnit : canCreateUnit)}
         onClose={() => setShowModal(false)}
         title={editId ? "Edit Measurement Unit" : "Add Measurement Unit"}
         description="Define standard units and abbreviations for loose product quantities and packaging."

@@ -16,7 +16,8 @@ import { productService } from "@/services/product.service";
 
 export default function ImportProductsPage() {
   const router = useRouter();
-  const { user, token, outletId } = useAuth();
+  const { user, token, outletId, hasPermission } = useAuth();
+  const canCreateProduct = hasPermission("products", "create");
   const currency = user?.currency || "INR";
   const qc = useQueryClient();
 
@@ -32,7 +33,7 @@ export default function ImportProductsPage() {
   const globalProductsQuery = useQuery({
     queryKey: ["globalProducts", outletId, importSearch, importPage],
     queryFn: () => getJsonWithMeta<any[]>(`/products/global?outletId=${outletId}&search=${importSearch}&page=${importPage}&limit=10`, token),
-    enabled: !!token && !!outletId
+    enabled: !!token && !!outletId && canCreateProduct
   });
 
   const importProduct = useMutation({
@@ -140,6 +141,21 @@ export default function ImportProductsPage() {
       )
     }
   ];
+
+  if (!canCreateProduct) {
+    return (
+      <div className="rounded-2xl border border-border/70 bg-card p-10 text-center max-w-lg mx-auto my-12 shadow-sm space-y-4">
+        <h1 className="text-xl font-bold text-foreground">Import from Master Catalog</h1>
+        <p className="text-sm text-muted-foreground">
+          You do not have permission to create or import products.
+        </p>
+        <Button variant="outline" onClick={() => router.push("/dashboard/products")}>
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to Products
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

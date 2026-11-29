@@ -71,10 +71,12 @@ const VOID_REASON_PRESETS = [
 type RecordFilter = "active" | "voided" | "all";
 
 export default function ExpensesPage() {
-  const { token, outletId, user } = useAuth();
+  const { token, outletId, user, hasPermission } = useAuth();
   const currency = user?.currency || "INR";
   const qc = useQueryClient();
-  const canVoid = user?.role === "owner" || user?.role === "manager" || user?.role === "superadmin";
+  const canReadExpenses = hasPermission("expenses", "read");
+  const canCreateExpense = hasPermission("expenses", "create");
+  const canVoid = hasPermission("expenses", "void");
 
   const [query, setQuery] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -118,7 +120,7 @@ export default function ExpensesPage() {
         from: query.from || undefined,
         to: query.to || undefined,
       }),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && canReadExpenses,
   });
 
   const saveMutation = useMutation({
@@ -219,14 +221,16 @@ export default function ExpensesPage() {
             }}
           />
 
-          <Button
-            id="add-expense-btn"
-            onClick={() => setShowModal(true)}
-            className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Expense</span>
-          </Button>
+          {canCreateExpense && (
+            <Button
+              id="add-expense-btn"
+              onClick={() => setShowModal(true)}
+              className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Expense</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -468,29 +472,33 @@ export default function ExpensesPage() {
               </span>
             ),
           },
-          {
-            key: "actions",
-            header: "",
-            className: "text-right",
-            render: (e: Expense) =>
-              canVoid && e.status !== "voided" ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 px-2.5 text-xs text-destructive/80 hover:text-destructive hover:bg-destructive/10 cursor-pointer"
-                  onClick={() => setVoidTarget(e)}
-                >
-                  <Ban className="h-3.5 w-3.5 mr-1" />
-                  <span>Void</span>
-                </Button>
-              ) : null,
-          },
+          ...(canVoid
+            ? [
+                {
+                  key: "actions",
+                  header: "",
+                  className: "text-right",
+                  render: (e: Expense) =>
+                    e.status !== "voided" ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2.5 text-xs text-destructive/80 hover:text-destructive hover:bg-destructive/10 cursor-pointer"
+                        onClick={() => setVoidTarget(e)}
+                      >
+                        <Ban className="h-3.5 w-3.5 mr-1" />
+                        <span>Void</span>
+                      </Button>
+                    ) : null,
+                },
+              ]
+            : []),
         ]}
       />
 
       {/* Add Expense Modal */}
       <Modal
-        open={showModal}
+        open={showModal && canCreateExpense}
         onClose={() => setShowModal(false)}
         title="Record Operating Expense"
         description="Enter payment details for store overhead, utilities, or vendor settlements."

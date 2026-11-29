@@ -63,7 +63,8 @@ function StoreIcon(props: any) {
 }
 
 export default function AuditLogsPage() {
-  const { token } = useAuth();
+  const { token, hasPermission } = useAuth();
+  const canReadAuditLogs = hasPermission("audit_logs", "read");
 
   const [query, setQuery] = useQueryStates({
     page: parseAsInteger.withDefault(1),
@@ -83,7 +84,7 @@ export default function AuditLogsPage() {
         from: query.from || undefined,
         to: query.to || undefined,
       }),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && canReadAuditLogs,
   });
 
   const logs: AuditLog[] = React.useMemo(() => {

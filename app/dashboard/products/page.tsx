@@ -157,10 +157,14 @@ async function loadBrands(
 }
 
 export default function ProductsPage() {
-  const { user, token, outletId } = useAuth();
+  const { user, token, outletId, hasPermission } = useAuth();
   const currency = user?.currency || "INR";
   const qc = useQueryClient();
   const router = useRouter();
+  const canReadProducts = hasPermission("products", "read");
+  const canCreateProduct = hasPermission("products", "create");
+  const canUpdateProduct = hasPermission("products", "update");
+  const canDeleteProduct = hasPermission("products", "delete");
 
   const [query, setQuery] = useQueryStates({
     search: parseAsString.withDefault(""),
@@ -212,7 +216,7 @@ export default function ProductsPage() {
         page: query.page,
         limit: query.limit
       }),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && canReadProducts,
     staleTime: 5_000,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
@@ -501,25 +505,29 @@ export default function ProductsPage() {
             <span>Refresh</span>
           </Button>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/dashboard/products/import")}
-            className="h-10 px-3.5 gap-2 text-xs font-semibold border-border/80 hover:bg-muted/50 cursor-pointer"
-          >
-            <FileSpreadsheet className="h-4 w-4 text-primary" />
-            <span>Import Catalog</span>
-          </Button>
+          {canCreateProduct && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/dashboard/products/import")}
+                className="h-10 px-3.5 gap-2 text-xs font-semibold border-border/80 hover:bg-muted/50 cursor-pointer"
+              >
+                <FileSpreadsheet className="h-4 w-4 text-primary" />
+                <span>Import Catalog</span>
+              </Button>
 
-          <Button
-            id="create-product-btn"
-            size="sm"
-            onClick={openCreate}
-            className="h-10 px-4 gap-2 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm rounded-xl cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Product</span>
-          </Button>
+              <Button
+                id="create-product-btn"
+                size="sm"
+                onClick={openCreate}
+                className="h-10 px-4 gap-2 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm rounded-xl cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add Product</span>
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -716,13 +724,19 @@ export default function ProductsPage() {
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(p)}
-                      className="font-bold text-sm text-foreground hover:text-primary transition-colors text-left line-clamp-1 block cursor-pointer"
-                    >
-                      {p.name}
-                    </button>
+                    {canUpdateProduct ? (
+                      <button
+                        type="button"
+                        onClick={() => openEdit(p)}
+                        className="font-bold text-sm text-foreground hover:text-primary transition-colors text-left line-clamp-1 block cursor-pointer"
+                      >
+                        {p.name}
+                      </button>
+                    ) : (
+                      <span className="font-bold text-sm text-foreground line-clamp-1 block">
+                        {p.name}
+                      </span>
+                    )}
 
                     <div className="flex flex-wrap items-center gap-1.5 mt-1">
                       {p.sku && (
@@ -863,38 +877,46 @@ export default function ProductsPage() {
               </Badge>
             )
           },
-          {
-            key: "actions",
-            header: "",
-            render: (p) => (
-              <div className="flex items-center gap-1 justify-end">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 hover:bg-muted text-foreground cursor-pointer"
-                  onClick={() => openEdit(p)}
-                  title="Edit Product"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-destructive hover:bg-destructive/10 cursor-pointer"
-                  onClick={() => setDeleteId(p._id)}
-                  title="Delete Product"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            )
-          }
+          ...(canUpdateProduct || canDeleteProduct
+            ? [
+                {
+                  key: "actions",
+                  header: "",
+                  render: (p: Product) => (
+                    <div className="flex items-center gap-1 justify-end">
+                      {canUpdateProduct && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 hover:bg-muted text-foreground cursor-pointer"
+                          onClick={() => openEdit(p)}
+                          title="Edit Product"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {canDeleteProduct && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-destructive hover:bg-destructive/10 cursor-pointer"
+                          onClick={() => setDeleteId(p._id)}
+                          title="Delete Product"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  )
+                }
+              ]
+            : [])
         ]}
       />
 
       {/* Add / Edit Product Modal */}
       <Modal
-        open={showModal}
+        open={showModal && (editId ? canUpdateProduct : canCreateProduct)}
         onClose={() => setShowModal(false)}
         title={editId ? "Edit Catalog Item" : "Register New Product"}
         size="full"

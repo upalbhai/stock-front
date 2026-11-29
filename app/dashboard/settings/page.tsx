@@ -39,7 +39,9 @@ import { cn } from "@/lib/utils";
 const TAX_PRESETS = [0, 5, 12, 18, 28];
 
 export default function SettingsPage() {
-  const { token, outletId, businessId, user } = useAuth();
+  const { token, outletId, businessId, user, hasPermission } = useAuth();
+  const canReadSettings = hasPermission("settings", "read");
+  const canUpdateSettings = hasPermission("settings", "update");
   const { settings, updateSettings } = useSettings();
   const qc = useQueryClient();
   const dispatch = useAppDispatch();
@@ -85,7 +87,7 @@ export default function SettingsPage() {
   const { data: businessData, isLoading: isBizLoading } = useQuery({
     queryKey: ["business-mine"],
     queryFn: () => businessService.getMyBusiness(token!),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && canReadSettings,
     staleTime: Infinity,
   });
 
@@ -93,7 +95,7 @@ export default function SettingsPage() {
   const { data: outletData, isLoading: isOutletLoading } = useQuery({
     queryKey: ["outlet-current", outletId],
     queryFn: () => outletService.getOutlet(outletId!, token!),
-    enabled: Boolean(token && outletId),
+    enabled: Boolean(token && outletId && canReadSettings),
   });
 
   // Mutations
@@ -283,21 +285,23 @@ export default function SettingsPage() {
                       </div>
                     </div>
 
-                    <div className="flex justify-end pt-3 border-t border-border/50">
-                      <Button
-                        type="submit"
-                        disabled={saveBusinessMutation.isPending}
-                        id="save-biz-btn"
-                        className="h-10 px-5 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
-                      >
-                        {saveBusinessMutation.isPending ? (
-                          <RefreshCw className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Building2 className="h-4 w-4" />
-                        )}
-                        <span>{saveBusinessMutation.isPending ? "Saving..." : "Save Franchise Profile"}</span>
-                      </Button>
-                    </div>
+                    {canUpdateSettings && (
+                      <div className="flex justify-end pt-3 border-t border-border/50">
+                        <Button
+                          type="submit"
+                          disabled={saveBusinessMutation.isPending}
+                          id="save-biz-btn"
+                          className="h-10 px-5 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
+                        >
+                          {saveBusinessMutation.isPending ? (
+                            <RefreshCw className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Building2 className="h-4 w-4" />
+                          )}
+                          <span>{saveBusinessMutation.isPending ? "Saving..." : "Save Franchise Profile"}</span>
+                        </Button>
+                      </div>
+                    )}
                   </form>
                 </CardContent>
               </Card>
@@ -401,21 +405,23 @@ export default function SettingsPage() {
                       </div>
                     </div>
 
-                    <div className="flex justify-end pt-3 border-t border-border/50">
-                      <Button
-                        type="submit"
-                        disabled={saveOutletMutation.isPending}
-                        id="save-outlet-btn"
-                        className="h-10 px-5 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
-                      >
-                        {saveOutletMutation.isPending ? (
-                          <RefreshCw className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Store className="h-4 w-4" />
-                        )}
-                        <span>{saveOutletMutation.isPending ? "Saving..." : "Save Outlet Settings"}</span>
-                      </Button>
-                    </div>
+                    {canUpdateSettings && (
+                      <div className="flex justify-end pt-3 border-t border-border/50">
+                        <Button
+                          type="submit"
+                          disabled={saveOutletMutation.isPending}
+                          id="save-outlet-btn"
+                          className="h-10 px-5 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
+                        >
+                          {saveOutletMutation.isPending ? (
+                            <RefreshCw className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Store className="h-4 w-4" />
+                          )}
+                          <span>{saveOutletMutation.isPending ? "Saving..." : "Save Outlet Settings"}</span>
+                        </Button>
+                      </div>
+                    )}
                   </form>
                 </CardContent>
               </Card>

@@ -158,7 +158,8 @@ function moneyImpact(row: LedgerMovement): {
 }
 
 export default function ProfitPage() {
-  const { user, token, outletId } = useAuth();
+  const { user, token, outletId, hasPermission } = useAuth();
+  const canReadReports = hasPermission("reports", "read");
   const currency = user?.currency || "INR";
   const qc = useQueryClient();
   const defaults = React.useMemo(getDefaultDateRange, []);
@@ -225,7 +226,7 @@ export default function ProfitPage() {
       }),
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
-    enabled: Boolean(token),
+    enabled: Boolean(token) && canReadReports,
   });
 
   const { data: prodData } = useQuery({

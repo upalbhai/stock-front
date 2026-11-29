@@ -26,7 +26,11 @@ const emptyForm = {
 };
 
 export default function OutletsPage() {
-  const { token } = useAuth();
+  const { token, hasPermission } = useAuth();
+  const canReadOutlets = hasPermission("outlets", "read");
+  const canCreateOutlet = hasPermission("outlets", "create");
+  const canUpdateOutlet = hasPermission("outlets", "update");
+  const canDeleteOutlet = hasPermission("outlets", "delete");
   const qc = useQueryClient();
   const [form, setForm] = React.useState({ ...emptyForm });
   const [editId, setEditId] = React.useState<string | null>(null);
@@ -46,7 +50,7 @@ export default function OutletsPage() {
       page: query.page,
       limit: query.limit
     }),
-    enabled: Boolean(token)
+    enabled: Boolean(token) && canReadOutlets
   });
 
   const dispatch = useAppDispatch();
@@ -103,9 +107,11 @@ export default function OutletsPage() {
             onChange={(e) => setQuery({ search: e.target.value, page: 1 })}
             className="max-w-xs" 
           />
-          <Button id="create-outlet-btn" onClick={() => { setEditId(null); setForm({ ...emptyForm }); setShowModal(true); }}>
-            <Plus className="h-4 w-4 mr-1.5" /> Add Outlet
-          </Button>
+          {canCreateOutlet && (
+            <Button id="create-outlet-btn" onClick={() => { setEditId(null); setForm({ ...emptyForm }); setShowModal(true); }}>
+              <Plus className="h-4 w-4 mr-1.5" /> Add Outlet
+            </Button>
+          )}
         </div>
       </div>
 
@@ -182,24 +188,32 @@ export default function OutletsPage() {
               );
             }
           },
-          {
-            key: "actions",
-            header: "",
-            render: (outlet) => (
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => openEdit(outlet)} id={`edit-outlet-${outlet._id}`}>
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                <Button variant="ghost" size="icon" className="text-danger" onClick={() => setDeleteId(outlet._id)} id={`delete-outlet-${outlet._id}`}>
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            )
-          }
+          ...(canUpdateOutlet || canDeleteOutlet
+            ? [
+                {
+                  key: "actions",
+                  header: "",
+                  render: (outlet: Outlet) => (
+                    <div className="flex gap-2">
+                      {canUpdateOutlet && (
+                        <Button variant="outline" size="sm" onClick={() => openEdit(outlet)} id={`edit-outlet-${outlet._id}`}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {canDeleteOutlet && (
+                        <Button variant="ghost" size="icon" className="text-danger" onClick={() => setDeleteId(outlet._id)} id={`delete-outlet-${outlet._id}`}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  )
+                }
+              ]
+            : [])
         ]}
       />
 
-      <Modal open={showModal} onClose={() => setShowModal(false)}
+      <Modal open={showModal && (editId ? canUpdateOutlet : canCreateOutlet)} onClose={() => setShowModal(false)}
         title={editId ? "Edit Outlet" : "Create Outlet"} size="md">
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); saveMutation.mutate(form); }}>
           <div>

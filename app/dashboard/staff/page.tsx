@@ -59,7 +59,6 @@ const MODULE_GROUPS: ModuleGroup[] = [
       { key: "billing", label: "Billing & Register", actions: ["create", "read", "update", "refund", "void", "print"] },
       { key: "invoices", label: "GST Tax Invoices", actions: ["create", "read", "print", "export"] },
       { key: "customers", label: "Customer Khata", actions: ["create", "read", "update", "delete", "collect"] },
-      { key: "transactions", label: "Cash Transactions", actions: ["read", "export"] },
     ],
   },
   {
@@ -130,6 +129,7 @@ export default function StaffPage() {
   const [deleteId, setDeleteId] = React.useState<string | null>(null);
   const [showPermissions, setShowPermissions] = React.useState(false);
 
+  const canReadUsers = hasPermission("users", "read");
   const canCreate = hasPermission("users", "create");
   const canUpdate = hasPermission("users", "update");
   const canDelete = hasPermission("users", "delete");
@@ -178,7 +178,7 @@ export default function StaffPage() {
   const { data: staffData, isLoading, refetch } = useQuery({
     queryKey: ["staff", search],
     queryFn: () => userService.getUsers(token, { search: search || undefined }),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && canReadUsers,
   });
   const { data: rolesData } = useQuery({
     queryKey: ["roles"],

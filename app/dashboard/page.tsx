@@ -480,7 +480,10 @@ function AnalyticsSection({
 
 // ─── Main Dashboard Home Component ───────────────────────────────────
 function DashboardHome({ token, outletId }: { token: string; outletId: string | null }) {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const canReadDashboard = hasPermission("dashboard", "read");
+  const canReadReports = canReadDashboard && hasPermission("reports", "read");
+  const canReadAnalytics = canReadDashboard && hasPermission("analytics", "read");
   const currency = user?.currency || "INR";
   const hasCreditKhata = useFeature("credit_khata");
   const hasGstInvoices = useFeature("gst_invoices");
@@ -521,7 +524,7 @@ function DashboardHome({ token, outletId }: { token: string; outletId: string | 
         from: query.from || undefined,
         to: query.to || undefined,
       }),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && canReadReports,
   });
 
   // Analytics query
@@ -549,7 +552,7 @@ function DashboardHome({ token, outletId }: { token: string; outletId: string | 
         lowStockPage, lowStockLimit: LOW_STOCK_LIMIT, lowStockSearch,
         lowStockCatPage, lowStockCatLimit: LOW_STOCK_LIMIT, lowStockCatSearch,
       }),
-    enabled: Boolean(token),
+    enabled: Boolean(token) && canReadAnalytics,
     placeholderData: keepPreviousData,
   });
 
@@ -559,9 +562,9 @@ function DashboardHome({ token, outletId }: { token: string; outletId: string | 
   const isRefreshing = summaryFetching || analyticsFetching;
 
   const refetch = React.useCallback(() => {
-    refetchSummary();
-    refetchAnalytics();
-  }, [refetchSummary, refetchAnalytics]);
+    if (canReadReports) refetchSummary();
+    if (canReadAnalytics) refetchAnalytics();
+  }, [canReadReports, canReadAnalytics, refetchSummary, refetchAnalytics]);
 
   // Reset pagination when date filter changes
   React.useEffect(() => {
@@ -734,6 +737,7 @@ function DashboardHome({ token, outletId }: { token: string; outletId: string | 
       </div>
 
       {/* ── 2. FINANCIAL & OPERATIONAL PULSE (KPI STRIP) ────────────────── */}
+      {canReadReports && (
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatsCard
           label={query.from || query.to ? "Sales in Period" : "Gross Sales Today"}
@@ -801,10 +805,12 @@ function DashboardHome({ token, outletId }: { token: string; outletId: string | 
           />
         )}
       </div>
+      )}
 
       {/* ── 3. SALES TRENDS & OPERATIONS COMMAND DECK ───────────────────── */}
       <div className="grid gap-3.5 lg:grid-cols-12 items-start">
         {/* Sales Trend Chart (8 Cols) */}
+        {canReadAnalytics && (
         <Card className="lg:col-span-8 border-border/80 shadow-2xs bg-card/60 backdrop-blur-sm overflow-hidden">
           <CardHeader className="p-3.5 pb-2 border-b border-border/50">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -942,9 +948,10 @@ function DashboardHome({ token, outletId }: { token: string; outletId: string | 
             )}
           </CardContent>
         </Card>
+        )}
 
-        {/* Quick Command Deck (4 Cols) */}
-        <Card className="lg:col-span-4 border-border/80 shadow-2xs bg-card/60 backdrop-blur-sm overflow-hidden">
+        {/* Quick Command Deck (4 Cols, or full width if analytics hidden) */}
+        <Card className={cn(canReadAnalytics ? "lg:col-span-4" : "lg:col-span-12", "border-border/80 shadow-2xs bg-card/60 backdrop-blur-sm overflow-hidden")}>
           <CardHeader className="p-3.5 pb-2 border-b border-border/50">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1007,6 +1014,8 @@ function DashboardHome({ token, outletId }: { token: string; outletId: string | 
       </div>
 
       {/* ── 4. PRODUCT & CATEGORY PERFORMANCE DECK ──────────────────────── */}
+      {canReadAnalytics && (
+      <>
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-1">
           <div>
@@ -1425,8 +1434,11 @@ function DashboardHome({ token, outletId }: { token: string; outletId: string | 
           </Card>
         </div>
       </div>
+      </>
+      )}
 
       {/* ── 6. COMPLIANCE & CUSTOMER HEALTH (GST & KHATA) ────────────────── */}
+      {canReadReports && (
       <div className="grid gap-3.5 md:grid-cols-2">
         {hasGstInvoices && (
           <Card className="border-border/80 shadow-2xs bg-card/60 backdrop-blur-sm overflow-hidden flex flex-col justify-between">
@@ -1544,6 +1556,7 @@ function DashboardHome({ token, outletId }: { token: string; outletId: string | 
           </Card>
         )}
       </div>
+      )}
     </div>
   );
 }

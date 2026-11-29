@@ -60,7 +60,9 @@ type ReportData = {
 };
 
 export default function ReportsPage() {
-  const { user, token, outletId } = useAuth();
+  const { user, token, outletId, hasPermission } = useAuth();
+  const canReadReports = hasPermission("reports", "read");
+  const canPrintReports = hasPermission("reports", "print");
   const currency = user?.currency || "INR";
   const hasCreditKhata = useFeature("credit_khata");
   const hasGstInvoices = useFeature("gst_invoices");
@@ -79,7 +81,7 @@ export default function ReportsPage() {
         from: query.from || undefined,
         to: query.to || undefined,
       }),
-    enabled: Boolean(token && outletId),
+    enabled: Boolean(token && outletId && canReadReports),
   });
 
   const report = data;
@@ -153,14 +155,16 @@ export default function ReportsPage() {
             <span className="hidden sm:inline">Refresh</span>
           </Button>
 
-          <Button
-            onClick={handlePrint}
-            className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer bg-foreground text-background hover:bg-foreground/90"
-            title="Print Period Summary"
-          >
-            <Printer className="h-4 w-4" />
-            <span>Print Report</span>
-          </Button>
+          {canPrintReports && (
+            <Button
+              onClick={handlePrint}
+              className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer bg-foreground text-background hover:bg-foreground/90"
+              title="Print Period Summary"
+            >
+              <Printer className="h-4 w-4" />
+              <span>Print Report</span>
+            </Button>
+          )}
         </div>
       </div>
 

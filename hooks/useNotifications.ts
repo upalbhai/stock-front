@@ -34,7 +34,13 @@ export function useNotifications() {
       return notificationService.markAsRead(id, token);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      if (user?.id) {
+        queryClient.setQueryData<number>(
+          ["notifications", "unread-count", user.id],
+          (old) => Math.max(0, (old || 0) - 1)
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ["notifications", "list"] });
     },
     onError: () => {
       toast.error("Failed to mark notification as read");
@@ -47,7 +53,10 @@ export function useNotifications() {
       return notificationService.markAllAsRead(token);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      if (user?.id) {
+        queryClient.setQueryData(["notifications", "unread-count", user.id], 0);
+      }
+      queryClient.invalidateQueries({ queryKey: ["notifications", "list"] });
       toast.success("All notifications marked as read");
     },
     onError: () => {

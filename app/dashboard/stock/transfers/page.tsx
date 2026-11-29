@@ -29,7 +29,10 @@ const TRANSFER_STATUS_COLORS: Record<string, "soft" | "warning" | "default" | "d
 
 export default function TransfersPage() {
   const router = useRouter();
-  const { token, outletId } = useAuth();
+  const { token, outletId, hasPermission } = useAuth();
+  const canReadTransfers = hasPermission("stock_transfers", "read");
+  const canCreateTransfer = hasPermission("stock_transfers", "create");
+  const canApproveTransfer = hasPermission("stock_transfers", "approve");
   const qc = useQueryClient();
 
   const authOutlets = useAppSelector((state) => state.auth.outlets);
@@ -49,14 +52,14 @@ export default function TransfersPage() {
   const { data: prodData } = useQuery({
     queryKey: ["products", outletId, "", 1, 1000],
     queryFn: () => getJsonWithMeta<Product[]>("/products", token, { outletId: outletId ?? undefined, page: 1, limit: 1000 }),
-    enabled: Boolean(token && showTransferModal)
+    enabled: Boolean(token && showTransferModal && canCreateTransfer)
   });
   const products: Product[] = prodData?.data ?? [];
 
   const { data: transfersData, isLoading: loadingTransfers, refetch: refetchTransfers } = useQuery({
     queryKey: ["stock-transfers", query.search, query.page, query.limit],
     queryFn: () => getJson<{ transfers: StockTransfer[]; total: number }>("/stock/transfers", token, { search: query.search || undefined, page: query.page, limit: query.limit }),
-    enabled: Boolean(token)
+    enabled: Boolean(token) && canReadTransfers
   });
 
   const transferStockMutation = useMutation({
@@ -144,9 +147,11 @@ export default function TransfersPage() {
         placeholderText="Search transfers..."
         emptyStateText="No inventory transfers logged."
         headerActions={
-          <Button id="new-transfer-btn" onClick={() => setShowTransferModal(true)}>
-            <ArrowLeftRight className="h-4 w-4 mr-2" /> Request Transfer
-          </Button>
+          canCreateTransfer ? (
+            <Button id="new-transfer-btn" onClick={() => setShowTransferModal(true)}>
+              <ArrowLeftRight className="h-4 w-4 mr-2" /> Request Transfer
+            </Button>
+          ) : undefined
         }
         columns={[
           {
@@ -181,24 +186,33 @@ export default function TransfersPage() {
             key: "requestedBy", header: "Requested By",
             render: (t: StockTransfer) => <span className="text-xs text-muted">{t.requestedBy?.name || "System"}</span>
           },
-          {
-            key: "actions", header: "",
-            render: (t: StockTransfer) => (
-              <div className="flex gap-2">
-                {t.status === "pending" && t.toOutletId?._id === outletId && (
-                  <Button variant="default" size="sm" onClick={() => approveTransferMutation.mutate(t._id)}
-                    disabled={approveTransferMutation.isPending}>
-                    Approve & Receive
-                  </Button>
-                )}
-              </div>
-            )
-          }
+          ...(canApproveTransfer
+            ? [
+                {
+                  key: "actions",
+                  header: "",
+                  render: (t: StockTransfer) => (
+                    <div className="flex gap-2">
+                      {t.status === "pending" && t.toOutletId?._id === outletId && (
+                        <Button
+                          variant="default"
+                          size="sm"
+                          onClick={() => approveTransferMutation.mutate(t._id)}
+                          disabled={approveTransferMutation.isPending}
+                        >
+                          Approve & Receive
+                        </Button>
+                      )}
+                    </div>
+                  )
+                }
+              ]
+            : [])
         ]}
       />
 
       {/* MODAL: Create Stock Transfer Request */}
-      <Modal open={showTransferModal} onClose={() => setShowTransferModal(false)} title="Request Stock Transfer" size="md">
+      <Modal open={showTransferModal && canCreateTransfer} onClose={() => setShowTransferModal(false)} title="Request Stock Transfer" size="md">
         <form onSubmit={handleTransferSubmit} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-medium text-muted">Destination Outlet *</label>
