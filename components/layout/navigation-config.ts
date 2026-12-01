@@ -26,6 +26,8 @@ import {
   KeyRound,
   ShieldCheck,
   Layers,
+  Sparkles,
+  Server,
 } from "lucide-react";
 import type { UserRole } from "@/lib/types";
 import { APP_ROUTES } from "@/lib/routes";
@@ -61,6 +63,14 @@ export const sidebarGroups: SidebarGroupDef[] = [
           module: "dashboard",
           actions: ["read"],
         },
+      },
+      {
+        title: "Hisab AI",
+        path: APP_ROUTES.AI_ASSISTANT,
+        icon: Sparkles,
+        keywords: ["ai", "hisab ai", "chat", "assistant", "gemini", "langchain", "bot", "help"],
+        roles: ["owner", "manager", "staff"],
+        feature: "ai_assistant",
       },
     ],
   },
@@ -431,6 +441,14 @@ export const adminSidebarGroups: SidebarGroupDef[] = [
         path: APP_ROUTES.ADMIN_SETTINGS,
         icon: Settings,
         keywords: ["settings", "global", "configuration"],
+        roles: ["superadmin"],
+        feature: "settings",
+      },
+      {
+        title: "Server & Storage",
+        path: APP_ROUTES.ADMIN_SERVER,
+        icon: Server,
+        keywords: ["server", "storage", "performance", "docker", "cache", "cleanup", "cpu", "ram", "disk"],
         roles: ["superadmin"],
         feature: "settings",
       },

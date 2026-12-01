@@ -21,6 +21,7 @@ import { RequireAuth } from "@/components/auth/require-auth";
 import { useAuth } from "@/components/auth/auth-provider";
 import { OutletSwitcher } from "@/components/layout/outlet-switcher";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { AiAssistantWidget } from "@/components/ai/ai-assistant-widget";
 import { useOnlineStatus } from "@/hooks/use-online";
 import { useVisibleSidebarGroups } from "@/components/layout/use-visible-sidebar";
 import { allSidebarItems } from "@/components/layout/navigation-config";
@@ -451,6 +452,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </CommandDialog>
 
         {/* <BottomNav /> */}
+        <AiAssistantWidget />
       </SidebarProvider>
     </RequireAuth>
   );

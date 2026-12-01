@@ -47,6 +47,7 @@ export default function AdminSettingsPage() {
   const [showRzpKeyId, setShowRzpKeyId] = React.useState(false);
   const [showRzpSecret, setShowRzpSecret] = React.useState(false);
   const [showRzpWebhookSecret, setShowRzpWebhookSecret] = React.useState(false);
+  const [showAiApiKey, setShowAiApiKey] = React.useState(false);
 
   // Test Email dispatcher state
   const [testEmailTarget, setTestEmailTarget] = React.useState("");
@@ -92,6 +93,13 @@ export default function AdminSettingsPage() {
       hasKeySecret: false,
       hasWebhookSecret: false,
     },
+    aiConfig: {
+      enabled: true,
+      provider: "GEMINI",
+      apiKey: "",
+      model: "gemini-2.5-flash",
+      hasApiKey: false,
+    },
   });
 
   React.useEffect(() => {
@@ -134,6 +142,13 @@ export default function AdminSettingsPage() {
           webhookSecret: data.settings.razorpayConfig?.webhookSecret ?? "",
           hasKeySecret: Boolean(data.settings.razorpayConfig?.hasKeySecret),
           hasWebhookSecret: Boolean(data.settings.razorpayConfig?.hasWebhookSecret),
+        },
+        aiConfig: {
+          enabled: data.settings.aiConfig?.enabled ?? true,
+          provider: data.settings.aiConfig?.provider ?? "GEMINI",
+          apiKey: data.settings.aiConfig?.apiKey ?? "",
+          model: data.settings.aiConfig?.model ?? "gemini-2.5-flash",
+          hasApiKey: Boolean(data.settings.aiConfig?.hasApiKey),
         },
       });
     }
@@ -849,6 +864,89 @@ export default function AdminSettingsPage() {
                   {showRzpWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ── AI ASSISTANT (LANGCHAIN + GEMINI) ───────────────────────────── */}
+        <div className="rounded-xl border border-border bg-card p-4 space-y-4 shadow-2xs">
+          <div className="flex items-center justify-between pb-2 border-b border-border/80">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-primary" />
+              <h2 className="text-sm font-bold text-foreground">
+                AI Assistant Credentials (LangChain + Gemini)
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              {form.aiConfig.hasApiKey ? (
+                <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold">
+                  <CheckCircle2 className="h-3 w-3 mr-1" /> Key Configured
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-[10px] font-bold text-amber-600">
+                  Key Missing
+                </Badge>
+              )}
+              <Switch
+                checked={form.aiConfig.enabled}
+                onCheckedChange={(checked) =>
+                  setForm({
+                    ...form,
+                    aiConfig: { ...form.aiConfig, enabled: checked },
+                  })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground">
+                Gemini API Key
+              </label>
+              <div className="relative">
+                <Input
+                  type={showAiApiKey ? "text" : "password"}
+                  value={form.aiConfig.apiKey}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      aiConfig: { ...form.aiConfig, apiKey: e.target.value },
+                    })
+                  }
+                  placeholder={form.aiConfig.hasApiKey ? "••••••••••••••••••••" : "Enter Gemini API Key"}
+                  className="text-xs h-9 font-mono pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAiApiKey(!showAiApiKey)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  {showAiApiKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                {form.aiConfig.hasApiKey
+                  ? "Leave masked to keep existing API key"
+                  : "Stored securely in MongoDB SystemSetting"}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground">
+                Gemini Model
+              </label>
+              <Input
+                value={form.aiConfig.model}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    aiConfig: { ...form.aiConfig, model: e.target.value },
+                  })
+                }
+                placeholder="gemini-2.5-flash"
+                className="text-xs h-9 font-mono"
+              />
             </div>
           </div>
         </div>

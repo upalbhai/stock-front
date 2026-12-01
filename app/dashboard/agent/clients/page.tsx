@@ -38,6 +38,7 @@ const AVAILABLE_FEATURES = [
   { key: "order_void", label: "Void Bills", desc: "Void wrong entries with audit trail" },
   { key: "order_history", label: "Order History", desc: "View and reprint past bills" },
   { key: "notifications", label: "In-App Notifications", desc: "Alerts for orders & stock thresholds" },
+  { key: "ai_assistant", label: "AI Business Assistant", desc: "LangChain AI chatbot for store insights & help" },
 ];
 
 export default function AgentClientsPage() {

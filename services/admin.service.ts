@@ -142,5 +142,25 @@ export const adminService = {
       body: { newPassword },
       token
     });
+  },
+  getServerStatus: async (token?: string | null) => {
+    return getJson<any>("/admin/server/status", token);
+  },
+  runServerCleanup: async (
+    action:
+      | "clear_redis_cache"
+      | "clear_app_caches"
+      | "purge_expired_auth"
+      | "purge_old_notifications"
+      | "purge_old_audit_logs"
+      | "cleanup_orphan_uploads"
+      | "cleanup_docker_unused"
+      | "optimize_all_safe",
+    token?: string | null
+  ) => {
+    return apiFetch<{ outcome: { action: string; summary: string; result: any }; diagnostics: any }>(
+      "/admin/server/cleanup",
+      { method: "POST", body: { action }, token }
+    );
   }
 };

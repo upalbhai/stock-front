@@ -82,6 +82,7 @@ const AVAILABLE_FEATURE_GROUPS = [
     category: "Platform & Alerts",
     features: [
       { key: "notifications", label: "In-App Notifications" },
+      { key: "ai_assistant", label: "AI Business Assistant" },
     ],
   },
 ];
