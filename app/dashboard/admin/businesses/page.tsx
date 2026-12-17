@@ -75,6 +75,8 @@ const AVAILABLE_FEATURE_GROUPS = [
     features: [
       { key: "packaging_units", label: "Packaging Units" },
       { key: "bulk_stock_in", label: "Bulk Stock Receive" },
+      { key: "purchase_orders", label: "Dealers & Purchase Orders" },
+      { key: "po_pricing", label: "Purchase Order Pricing" },
       { key: "order_history", label: "Detailed Order History" },
     ],
   },

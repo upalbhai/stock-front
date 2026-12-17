@@ -63,6 +63,8 @@ const MODULE_GROUPS: ModuleGroup[] = [
       { key: "units", label: "Measurement Units", actions: ["create", "read", "update", "delete"] },
       { key: "inventory", label: "Stock Adjustments", actions: ["create", "read", "update"] },
       { key: "stock_transfers", label: "Inter-Outlet Transfers", actions: ["create", "read", "approve", "void"] },
+      { key: "dealers", label: "Dealers & Payables", actions: ["create", "read", "update", "delete", "collect"] },
+      { key: "purchase_orders", label: "Purchase Orders", actions: ["create", "read", "update", "receive", "print", "void"] },
     ],
   },
   {
@@ -107,6 +109,8 @@ const MODULE_ICONS: Record<string, string> = {
   units: "⚖️",
   customers: "👤",
   invoices: "📄",
+  dealers: "🚚",
+  purchase_orders: "🛍️",
 };
 
 export default function RolesPage() {

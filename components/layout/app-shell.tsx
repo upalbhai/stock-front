@@ -63,6 +63,10 @@ function useBreadcrumbs(pathname: string) {
 
     for (let i = 0; i < segments.length; i++) {
       const href = appRoute(`/${segments.slice(0, i + 1).join("/")}`);
+      if (href.startsWith(`${APP_ROUTES.PURCHASE_ORDERS}/`)) {
+        breadcrumbs.push({ label: href === APP_ROUTES.PURCHASE_ORDER_NEW ? "New order" : "Order details", href });
+        continue;
+      }
       const matchingItem = allSidebarItems.find((item) => item.path === href);
       const segment = segments[i];
       const label =

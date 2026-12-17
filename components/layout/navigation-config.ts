@@ -28,6 +28,8 @@ import {
   Layers,
   Sparkles,
   Server,
+  Truck,
+  ShoppingBag,
 } from "lucide-react";
 import type { UserRole } from "@/lib/types";
 import { APP_ROUTES } from "@/lib/routes";
@@ -194,6 +196,30 @@ export const sidebarGroups: SidebarGroupDef[] = [
         permission: {
           module: "stock_transfers",
           actions: ["create", "read", "approve", "void"],
+        },
+      },
+      {
+        title: "Dealers",
+        path: APP_ROUTES.DEALERS,
+        icon: Truck,
+        keywords: ["dealers", "suppliers", "vendors", "payable"],
+        roles: ["owner", "manager", "staff"],
+        feature: "purchase_orders",
+        permission: {
+          module: "dealers",
+          actions: ["create", "read", "update", "delete", "collect"],
+        },
+      },
+      {
+        title: "Purchase Orders",
+        path: APP_ROUTES.PURCHASE_ORDERS,
+        icon: ShoppingBag,
+        keywords: ["purchase", "orders", "po", "dealer", "restock", "receive"],
+        roles: ["owner", "manager", "staff"],
+        feature: "purchase_orders",
+        permission: {
+          module: "purchase_orders",
+          actions: ["create", "read", "update", "receive", "print", "void"],
         },
       },
     ],

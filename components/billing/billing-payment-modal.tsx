@@ -153,8 +153,8 @@ export function BillingPaymentModal({
 
         {/* Two Column Layout */}
         <div className="flex flex-1 min-h-0 flex-col md:flex-row overflow-hidden">
-          {/* Left Column: Order Itemization & Financial Ledger */}
-          <div className="flex flex-col flex-1 border-b md:border-b-0 md:border-r border-border/70 min-h-0 bg-background/50">
+          {/* Left Column: Order Itemization & Financial Ledger (hidden on mobile so payment + Place Bill fits cleanly) */}
+          <div className="hidden md:flex flex-col flex-1 border-b md:border-b-0 md:border-r border-border/70 min-h-0 bg-background/50">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-border/50 bg-card px-5 py-2.5 shrink-0">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
@@ -292,8 +292,8 @@ export function BillingPaymentModal({
           </div>
 
           {/* Right Column: Payment Settlement Controls */}
-          <div className="flex w-full md:w-[460px] shrink-0 flex-col min-h-0 bg-card">
-            <div className="flex-1 overflow-y-auto p-5 space-y-5 scrollbar-thin">
+          <div className="flex flex-1 md:flex-none w-full md:w-[460px] md:shrink-0 flex-col min-h-0 bg-card">
+            <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-5 scrollbar-thin">
               {/* Customer Selector (Shown for standard sales; for Khata sales, it is embedded directly inside Khata Ledger below) */}
               {!isKhataPayment && (
                 <div className="space-y-2">

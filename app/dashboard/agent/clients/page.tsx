@@ -35,6 +35,8 @@ const AVAILABLE_FEATURES = [
   { key: "credit_khata", label: "Credit / Khata", desc: "Partial payments and customer balance" },
   { key: "customers", label: "Customer Directory", desc: "Saved customers with GSTIN & balance" },
   { key: "bulk_stock_in", label: "Bulk Stock Receive", desc: "Receive stock in peti/crate units" },
+  { key: "purchase_orders", label: "Dealers & Purchase Orders", desc: "Dealer directory, purchase orders, stock receiving & ledger" },
+  { key: "po_pricing", label: "Purchase Order Pricing", desc: "Show unit costs, taxes, totals & payments on purchase orders" },
   { key: "order_void", label: "Void Bills", desc: "Void wrong entries with audit trail" },
   { key: "order_history", label: "Order History", desc: "View and reprint past bills" },
   { key: "notifications", label: "In-App Notifications", desc: "Alerts for orders & stock thresholds" },

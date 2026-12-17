@@ -51,6 +51,9 @@ export const APP_ROUTES = {
   BRANDS: appRoute("/brands"),
   STOCK: appRoute("/stock"),
   STOCK_TRANSFERS: appRoute("/stock/transfers"),
+  DEALERS: appRoute("/dealers"),
+  PURCHASE_ORDERS: appRoute("/purchase-orders"),
+  PURCHASE_ORDER_NEW: appRoute("/purchase-orders/new"),
   UNITS: appRoute("/units"),
   PROFIT: appRoute("/profit"),
   REPORTS: appRoute("/reports"),
@@ -84,5 +87,7 @@ export const APP_ROUTES = {
   ADMIN_BLOG_NEW: appRoute("/admin/blogs/new"),
   adminBlogEdit: (id: string) => appRoute(`/admin/blogs/${id}/edit`),
   customerDetail: (id: string) => appRoute(`/customers/${id}`),
+  dealerDetail: (id: string) => appRoute(`/dealers/${id}`),
+  purchaseOrderDetail: (id: string) => appRoute(`/purchase-orders/${id}`),
   invoiceDetail: (id: string) => appRoute(`/invoices/${id}`),
 };

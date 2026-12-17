@@ -383,3 +383,107 @@ export type BlogPost = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type Dealer = {
+  _id: string;
+  businessId: string;
+  outletId?: string | null;
+  name: string;
+  contactPerson?: string;
+  phone?: string;
+  whatsapp?: string;
+  email?: string;
+  gstin?: string;
+  address?: string;
+  paymentTermsDays?: number;
+  outstandingPayable: number;
+  notes?: string;
+  suppliedProducts?: {
+    productId: { _id: string; name: string; sku?: string; unit?: string; costPrice?: number } | string;
+    dealerSku?: string;
+    lastUnitCost: number;
+    lastOrderedAt?: string;
+  }[];
+  isActive: boolean;
+  createdBy?: { name: string };
+  createdAt?: string;
+};
+
+export type DealerTransaction = {
+  _id: string;
+  dealerId: string;
+  type: "purchase" | "payment" | "debit_note" | "opening_balance" | "reversal";
+  purchaseOrderId?: { _id: string; poNumber: string; total: number; receivedTotal?: number } | string;
+  credit: number;
+  debit: number;
+  balanceAfter: number;
+  paymentMethod?: "cash" | "upi" | "bank_transfer" | "cheque" | "card" | "other";
+  referenceNumber?: string;
+  note?: string;
+  status?: "active" | "voided";
+  createdBy?: { name: string };
+  createdAt: string;
+};
+
+export type PurchaseOrderItem = {
+  productId: string;
+  name: string;
+  sku?: string;
+  hsnCode?: string;
+  orderedQty: number;
+  receivedQty: number;
+  unit: string;
+  packagingUnitId?: string | null;
+  conversionFactor: number;
+  baseUnit?: string;
+  unitCost: number;
+  taxRate: number;
+  taxAmount: number;
+  lineTotal: number;
+  notes?: string;
+};
+
+export type PurchaseOrderReceipt = {
+  receivedAt: string;
+  receivedBy?: { name: string } | string;
+  dealerInvoiceNumber?: string;
+  note?: string;
+  totalAmount: number;
+  items: {
+    productId: string;
+    name: string;
+    qtyReceived: number;
+    baseQtyReceived: number;
+    unit: string;
+    unitCost: number;
+    lineAmount: number;
+  }[];
+};
+
+export type PurchaseOrder = {
+  _id: string;
+  businessId: string;
+  outletId: { _id: string; name: string; address?: string; phone?: string; email?: string } | string;
+  dealerId: Dealer | string;
+  poNumber: string;
+  status: "draft" | "sent" | "partially_received" | "received" | "cancelled";
+  paymentStatus: "unpaid" | "partial" | "paid";
+  orderDate: string;
+  expectedDeliveryDate?: string;
+  sentAt?: string;
+  sentVia?: "email" | "whatsapp" | "print" | "manual";
+  items: PurchaseOrderItem[];
+  subtotal: number;
+  taxTotal: number;
+  discount: number;
+  shippingCharge: number;
+  total: number;
+  receivedTotal: number;
+  amountPaid: number;
+  amountDue: number;
+  dealerInvoiceNumber?: string;
+  notes?: string;
+  receipts?: PurchaseOrderReceipt[];
+  createdBy?: { name: string };
+  createdAt: string;
+};
