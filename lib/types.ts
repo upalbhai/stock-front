@@ -167,6 +167,7 @@ export type Unit = {
 };
 
 export type PackagingUnit = {
+  onHandBulkQty?: number;
   unitId: string | Unit;
   qtyPerUnit: number;
   price?: number;

@@ -35,7 +35,7 @@ export function Avatar({ name = "", src, size = "md", className }: AvatarProps) 
   }
   return (
     <div
-      className={cn("flex shrink-0 items-center justify-center rounded-full font-semibold text-primary-foreground", sizeMap[size], className)}
+      className={cn("flex shrink-0 items-center justify-center rounded-full font-semibold text-white", sizeMap[size], className)}
       style={{ backgroundColor: stringToColor(name) }}
     >
       {getInitials(name)}

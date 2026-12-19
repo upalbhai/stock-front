@@ -1,28 +1,14 @@
 "use client";
+import { OptionGroup } from "@/components/ui/option-group";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Settings,
-  Building2,
-  Store,
-  Database,
-  RefreshCw,
-  Landmark,
-  ShieldCheck,
-  Percent,
-  CheckCircle2,
-  Sparkles,
-  Lock,
-  Sliders,
-  CreditCard,
-} from "lucide-react";
+import { Building2, Store, RefreshCw, ShieldCheck, CheckCircle2, Sliders } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AsyncSelect from "@/components/ui/async-select";
 import { useAuth } from "@/components/auth/auth-provider";
 import { businessService } from "@/services/business.service";
@@ -76,8 +62,7 @@ export default function SettingsPage() {
     if (search) {
       filtered = defaultCurrencies.filter(
         (c) =>
-          c.name.toLowerCase().includes(search.toLowerCase()) ||
-          c.id.toLowerCase().includes(search.toLowerCase())
+          c.name.toLowerCase().includes(search.toLowerCase()) || c.id.toLowerCase().includes(search.toLowerCase()),
       );
     }
     return { data: filtered };
@@ -118,7 +103,7 @@ export default function SettingsPage() {
       const updatedOutlet = res?.data?.outlet;
       if (updatedOutlet) {
         const updatedOutlets = outlets.map((o) =>
-          o._id === updatedOutlet._id ? { ...o, name: updatedOutlet.name } : o
+          o._id === updatedOutlet._id ? { ...o, name: updatedOutlet.name } : o,
         );
         dispatch(setOutlets(updatedOutlets));
       }
@@ -164,45 +149,18 @@ export default function SettingsPage() {
   return (
     <RoleGate allowed={["owner", "manager", "superadmin"]}>
       <div className="space-y-6 max-w-6xl mx-auto">
-        {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-5">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">Settings</h1>
-              <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-xs">
-                Administration
-              </Badge>
-            </div>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Manage franchise profile, active outlet parameters, POS preferences, and security.
-            </p>
-          </div>
-
-          <Tabs
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-xl font-semibold sm:text-2xl">Settings</h1>
+          <OptionGroup
+            label="Settings section"
             value={activeTab}
-            onValueChange={(v) => setActiveTab(v as "general" | "pos" | "security")}
-          >
-            <TabsList className="h-10 bg-muted/60 p-0.5 border border-border/40">
-              <TabsTrigger
-                value="general"
-                className="text-xs px-3.5 py-1.5 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-              >
-                Store & Locations
-              </TabsTrigger>
-              <TabsTrigger
-                value="pos"
-                className="text-xs px-3.5 py-1.5 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-              >
-                POS Preferences
-              </TabsTrigger>
-              <TabsTrigger
-                value="security"
-                className="text-xs px-3.5 py-1.5 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-              >
-                Security & Access
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+            onChange={(v) => setActiveTab(v as typeof activeTab)}
+            options={[
+              ["general", "Store"],
+              ["pos", "Billing"],
+              ["security", "Security"],
+            ]}
+          />
         </div>
 
         {/* Tab 1: Store & Locations */}
@@ -215,25 +173,23 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <CardTitle className="flex items-center gap-2 text-base font-bold text-foreground">
                       <Building2 className="h-5 w-5 text-primary" />
-                      <span>Franchise Profile Settings</span>
+                      <span>Business details</span>
                     </CardTitle>
-                    <Badge variant="outline" className="text-[11px] font-mono">
-                      Code: {bizForm.code || "BIZ"}
-                    </Badge>
                   </div>
                   <CardDescription className="text-xs text-muted-foreground">
-                    Master business identity and currency applied across all outlets.
+                    Changes apply to all outlets.
                   </CardDescription>
                 </CardHeader>
 
-                <CardContent className="pt-5">
+                <CardContent className="p-0">
                   <form onSubmit={handleBizSubmit} className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5 sm:col-span-2">
-                        <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                          Franchise / Company Name *
+                        <label htmlFor="bizForm-name" className="text-sm font-medium">
+                          Business name *
                         </label>
                         <Input
+                          id="bizForm-name"
                           required
                           value={bizForm.name}
                           onChange={(e) => setBizForm((f) => ({ ...f, name: e.target.value }))}
@@ -243,24 +199,26 @@ export default function SettingsPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                          Business Short Code
+                        <label htmlFor="bizForm-code" className="text-sm font-medium">
+                          Business code
                         </label>
                         <Input
+                          id="bizForm-code"
                           disabled
                           value={bizForm.code}
                           className="h-10 bg-muted/40 font-mono text-xs text-muted-foreground cursor-not-allowed"
                         />
                         <span className="text-[10px] text-muted-foreground">
-                          Immutable identifier for invoices and SKUs
+                          This code appears on invoices and SKUs and can’t be changed.
                         </span>
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                          Master GSTIN Registration
+                        <label htmlFor="bizForm-gstNumber" className="text-sm font-medium">
+                          GSTIN
                         </label>
                         <Input
+                          id="bizForm-gstNumber"
                           value={bizForm.gstNumber}
                           onChange={(e) => setBizForm((f) => ({ ...f, gstNumber: e.target.value }))}
                           placeholder="e.g. 24ABCDE1234F1Z5"
@@ -269,13 +227,21 @@ export default function SettingsPage() {
                       </div>
 
                       <div className="space-y-1.5 sm:col-span-2">
-                        <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                          System Base Currency
+                        <label htmlFor="currency" className="text-sm font-medium">
+                          Currency
                         </label>
                         <AsyncSelect
+                          id="currency"
                           value={bizForm.currency ? { id: bizForm.currency, name: bizForm.currency } : null}
                           onChange={(val: any) =>
-                            setBizForm((f) => ({ ...f, currency: val ? val.id ?? val.name : "" }))
+                            setBizForm((f) => ({
+                              ...f,
+                              currency: val
+                                ? String(val.id).startsWith("new_")
+                                  ? val.name
+                                  : (val.id ?? val.name)
+                                : "",
+                            }))
                           }
                           loadOptions={loadCurrencyOptions}
                           placeholder="Search or select currency..."
@@ -298,7 +264,7 @@ export default function SettingsPage() {
                           ) : (
                             <Building2 className="h-4 w-4" />
                           )}
-                          <span>{saveBusinessMutation.isPending ? "Saving..." : "Save Franchise Profile"}</span>
+                          <span>{saveBusinessMutation.isPending ? "Saving…" : "Save business details"}</span>
                         </Button>
                       </div>
                     )}
@@ -312,25 +278,23 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <CardTitle className="flex items-center gap-2 text-base font-bold text-foreground">
                       <Store className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                      <span>Active Location (Outlet) Settings</span>
+                      <span>Outlet details</span>
                     </CardTitle>
-                    <Badge variant="soft" className="text-[11px] font-semibold">
-                      Current POS Outlet
-                    </Badge>
                   </div>
                   <CardDescription className="text-xs text-muted-foreground">
-                    Address, contact information, and default sales tax for this registered counter.
+                    Changes apply to the selected outlet.
                   </CardDescription>
                 </CardHeader>
 
-                <CardContent className="pt-5">
+                <CardContent className="p-0">
                   <form onSubmit={handleOutletSubmit} className="space-y-4">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5">
-                        <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                          Outlet Name *
+                        <label htmlFor="outletForm-name" className="text-sm font-medium">
+                          Outlet name *
                         </label>
                         <Input
+                          id="outletForm-name"
                           required
                           value={outletForm.name}
                           onChange={(e) => setOutletForm((f) => ({ ...f, name: e.target.value }))}
@@ -340,10 +304,11 @@ export default function SettingsPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                          Contact Phone
+                        <label htmlFor="outletForm-phone" className="text-sm font-medium">
+                          Contact phone
                         </label>
                         <Input
+                          id="outletForm-phone"
                           value={outletForm.phone}
                           onChange={(e) => setOutletForm((f) => ({ ...f, phone: e.target.value }))}
                           placeholder="+91 98765 43210"
@@ -352,10 +317,11 @@ export default function SettingsPage() {
                       </div>
 
                       <div className="sm:col-span-2 space-y-1.5">
-                        <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                          Physical Store Address
+                        <label htmlFor="outletForm-address" className="text-sm font-medium">
+                          Store address
                         </label>
                         <Input
+                          id="outletForm-address"
                           value={outletForm.address}
                           onChange={(e) => setOutletForm((f) => ({ ...f, address: e.target.value }))}
                           placeholder="e.g. Shop 4, Linking Road, Mumbai 400050"
@@ -365,8 +331,8 @@ export default function SettingsPage() {
 
                       <div className="sm:col-span-2 space-y-2">
                         <div className="flex items-center justify-between">
-                          <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                            Default GST / Tax Rate (%)
+                          <label htmlFor="outletForm-defaultTaxRate" className="text-sm font-medium">
+                            Default GST rate (%)
                           </label>
                           <span className="text-xs font-bold font-mono text-primary">
                             {outletForm.defaultTaxRate}%
@@ -375,6 +341,7 @@ export default function SettingsPage() {
 
                         <div className="flex items-center gap-2">
                           <Input
+                            id="outletForm-defaultTaxRate"
                             type="number"
                             min={0}
                             max={100}
@@ -394,7 +361,7 @@ export default function SettingsPage() {
                                   "px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer",
                                   outletForm.defaultTaxRate === rate
                                     ? "bg-primary text-primary-foreground border-primary"
-                                    : "bg-muted/40 border-border/60 text-muted-foreground hover:bg-muted"
+                                    : "bg-muted/40 border-border/60 text-muted-foreground hover:bg-muted",
                                 )}
                               >
                                 {rate}%
@@ -434,21 +401,22 @@ export default function SettingsPage() {
                 <CardHeader className="pb-3 border-b border-border/40">
                   <CardTitle className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     <ShieldCheck className="h-4 w-4 text-primary" />
-                    <span>Active Subscription License</span>
+                    <span>Subscription</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 pt-4 text-xs">
                   <div className="flex justify-between items-center py-1">
                     <span className="text-muted-foreground">Plan Tier:</span>
-                    <Badge variant="soft" className="capitalize font-bold text-xs bg-primary/10 text-primary border border-primary/20">
+                    <Badge
+                      variant="soft"
+                      className="capitalize font-bold text-xs bg-primary/10 text-primary border border-primary/20"
+                    >
                       {businessData?.business?.plan || "Enterprise"}
                     </Badge>
                   </div>
                   <div className="flex justify-between items-center py-1 border-t border-border/40">
                     <span className="text-muted-foreground">Assigned Outlets:</span>
-                    <span className="font-semibold text-foreground font-mono">
-                      {outlets.length} Registered
-                    </span>
+                    <span className="font-semibold text-foreground font-mono">{outlets.length} Registered</span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-t border-border/40">
                     <span className="text-muted-foreground">License Status:</span>
@@ -465,7 +433,7 @@ export default function SettingsPage() {
                 <CardHeader className="pb-3 border-b border-border/40">
                   <CardTitle className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     <Store className="h-4 w-4 text-primary" />
-                    <span>Locations in Network</span>
+                    <span>Outlets</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="pt-3 divide-y divide-border/40">
@@ -476,7 +444,10 @@ export default function SettingsPage() {
                         <p className="text-[11px] text-muted-foreground font-mono">ID: {o._id.slice(-6)}</p>
                       </div>
                       {o._id === outletId && (
-                        <Badge variant="outline" className="text-[10px] font-bold bg-primary/5 text-primary border-primary/20">
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-bold bg-primary/5 text-primary border-primary/20"
+                        >
                           Active Counter
                         </Badge>
                       )}
@@ -495,22 +466,21 @@ export default function SettingsPage() {
               <CardHeader className="border-b border-border/40 pb-4">
                 <CardTitle className="flex items-center gap-2 text-base font-bold text-foreground">
                   <Sliders className="h-5 w-5 text-primary" />
-                  <span>Register & Checkout Preferences</span>
+                  <span>Billing preferences</span>
                 </CardTitle>
                 <CardDescription className="text-xs text-muted-foreground">
-                  Toggle automatic tax computations, offline queuing, and receipt formatting.
+                  Choose how this device handles tax, offline sales and receipts.
                 </CardDescription>
               </CardHeader>
 
               <CardContent className="p-0 divide-y divide-border/50">
                 <div className="flex items-center justify-between p-4 sm:p-5 hover:bg-muted/10 transition-colors">
                   <div className="space-y-0.5 max-w-md">
-                    <p className="text-sm font-semibold text-foreground">Enable Sales Tax Computation</p>
-                    <p className="text-xs text-muted-foreground">
-                      Automatically calculate GST tax breakdown and include in checkout total.
-                    </p>
+                    <p className="text-sm font-semibold text-foreground">Calculate GST</p>
+                    <p className="text-xs text-muted-foreground">Include GST in the bill total.</p>
                   </div>
                   <Switch
+                    aria-label="Calculate GST"
                     checked={settings.taxEnabled}
                     onCheckedChange={(val) => updateSettings({ taxEnabled: val })}
                   />
@@ -518,12 +488,13 @@ export default function SettingsPage() {
 
                 <div className="flex items-center justify-between p-4 sm:p-5 hover:bg-muted/10 transition-colors">
                   <div className="space-y-0.5 max-w-md">
-                    <p className="text-sm font-semibold text-foreground">Offline Local Queue Mode</p>
+                    <p className="text-sm font-semibold text-foreground">Offline billing</p>
                     <p className="text-xs text-muted-foreground">
-                      Allow billing transactions to be buffered locally if network connectivity drops.
+                      Save sales on this device if the internet connection drops.
                     </p>
                   </div>
                   <Switch
+                    aria-label="Offline billing"
                     checked={settings.offlineMode}
                     onCheckedChange={(val) => updateSettings({ offlineMode: val })}
                   />
@@ -531,12 +502,13 @@ export default function SettingsPage() {
 
                 <div className="flex items-center justify-between p-4 sm:p-5 hover:bg-muted/10 transition-colors">
                   <div className="space-y-0.5 max-w-md">
-                    <p className="text-sm font-semibold text-foreground">Detailed GST Invoice Breakdown</p>
+                    <p className="text-sm font-semibold text-foreground">Show GST breakdown</p>
                     <p className="text-xs text-muted-foreground">
                       Display split CGST / SGST breakdown lines on digital receipts and invoices.
                     </p>
                   </div>
                   <Switch
+                    aria-label="Show GST breakdown"
                     checked={settings.gstEnabled}
                     onCheckedChange={(val) => updateSettings({ gstEnabled: val })}
                   />

@@ -45,7 +45,7 @@ export const OrderButton = React.forwardRef<HTMLButtonElement, ButtonProps>(
       variant={variant}
       className={cn(
         "h-auto min-h-11 min-w-11 cursor-pointer rounded-lg px-3 py-2 whitespace-normal motion-reduce:transition-none disabled:pointer-events-auto disabled:cursor-not-allowed",
-        variant === "default" && "hover:bg-blue-700 dark:bg-blue-700 dark:hover:bg-blue-800",
+        variant === "default" && "hover:bg-blue-700 dark:hover:bg-blue-200",
         variant === "destructive" && "text-red-800 dark:text-red-300",
         className,
       )}
@@ -86,6 +86,7 @@ export function OrderSelect({
   defaultValue,
   onChange,
   disabled,
+  required,
   id,
   name,
   "aria-label": ariaLabel,
@@ -111,6 +112,8 @@ export function OrderSelect({
       name={name}
       aria-label={ariaLabel}
       disabled={disabled}
+      required={required}
+      triggerClassName="h-11"
       value={value !== undefined ? String(value) : undefined}
       defaultValue={defaultValue !== undefined ? String(defaultValue) : undefined}
       onValueChange={(val) => {

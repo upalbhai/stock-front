@@ -2,22 +2,16 @@
 
 import * as React from "react";
 import {
-  ShoppingBag,
-  RotateCcw,
-  Settings2,
-  ArrowRight,
-  Receipt,
-  User,
-  Percent,
-  ChevronDown,
-  ChevronUp,
-  Tag,
-  AlertCircle,
-  CheckCircle2,
+    ShoppingBag,
+    RotateCcw,
+    Settings2,
+    ArrowRight, Tag,
+    AlertCircle,
+    CheckCircle2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { CustomerPicker } from "@/components/billing/customer-picker";
 import { BillingCartLine } from "@/components/billing/billing-cart-line";
 import { BILLING_MODES } from "@/components/billing/billing-constants";
@@ -149,7 +143,7 @@ export function BillingCartPanel({
 }: BillingCartPanelProps) {
   const { user } = useAuth();
   const userCurrency = user?.currency || "INR";
-  const [showTaxDetails, setShowTaxDetails] = React.useState(false);
+  const [confirmClear, setConfirmClear] = React.useState(false);
 
   const isSheet = variant === "sheet";
   const totalItemCount = billing.items.reduce((acc, item) => acc + (item.soldQty ?? item.qty), 0);
@@ -169,17 +163,20 @@ export function BillingCartPanel({
       )}
     >
       {/* Header */}
-      <div className="flex shrink-0 items-center justify-between border-b border-border/70 px-4 py-3 bg-muted/20">
+      <ConfirmDialog open={confirmClear} onClose={()=>setConfirmClear(false)}
+        onConfirm={()=>{dispatch.clearBill();setConfirmClear(false);onClose?.()}}
+        title="Clear this bill?" message="All items and discounts will be removed from this bill." confirmLabel="Clear bill" variant="warning"/>
+      <div className="flex shrink-0 flex-wrap items-center justify-between border-b px-3 py-2">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <div className="hidden h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary sm:flex">
             <ShoppingBag className="h-4 w-4" />
           </div>
           <div>
             <h2 className="text-sm font-bold tracking-tight text-foreground">
-              {isWholesale ? "Wholesale Order" : "Current Cart"}
+              {isWholesale ? "Wholesale bill" : "Current bill"}
             </h2>
             <p className="text-[11px] text-muted-foreground font-medium">
-              {totalItemCount} {totalItemCount === 1 ? "unit" : "units"} ({billing.items.length} unique)
+              {totalItemCount} {totalItemCount === 1 ? "item" : "items"}
             </p>
           </div>
         </div>
@@ -188,8 +185,8 @@ export function BillingCartPanel({
           {billing.items.length > 0 && (
             <button
               type="button"
-              onClick={() => dispatch.clearBill()}
-              className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer"
+              onClick={() => setConfirmClear(true)}
+              className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               title="Reset current cart"
             >
               <RotateCcw className="h-3 w-3" />
@@ -205,7 +202,7 @@ export function BillingCartPanel({
       </div>
 
       {/* Cart Items List */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 space-y-2 scrollbar-thin">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3">
         {billing.items.length === 0 ? (
           <div className="flex h-full min-h-[14rem] flex-col items-center justify-center text-center p-4">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted/50 text-muted-foreground shadow-inner">
@@ -221,6 +218,7 @@ export function BillingCartPanel({
             {billing.items.map((item) => (
               <BillingCartLine
                 key={item.cartLineId}
+                currency={userCurrency}
                 item={item}
                 isWholesale={isWholesale}
                 isEditing={editingPriceId === item.cartLineId}
@@ -292,11 +290,7 @@ export function BillingCartPanel({
             </label>
           )}
         </div>
-      </div>
-
-      {/* Financial Summary & Settlement Footer */}
-      <div className="shrink-0 space-y-3 border-t border-border/80 bg-card p-3 shadow-sm">
-        <div className="space-y-2 text-xs">
+        {billing.items.length>0 && <div className="space-y-2 border-t pt-3 text-sm">
           {/* Subtotal */}
           <div className="flex justify-between text-muted-foreground">
             <span>Subtotal</span>
@@ -322,7 +316,8 @@ export function BillingCartPanel({
                     min={0}
                     value={billing.discount || ""}
                     onChange={(e) => dispatch.setDiscount(Number(e.target.value))}
-                    className="h-7.5 w-24 pl-8 pr-2 text-right font-mono text-xs font-bold bg-background rounded-lg border-border"
+                    aria-label="Discount amount"
+                    className="w-28 bg-card pl-10 text-right tabular-nums"
                     placeholder="0"
                   />
                 </div>
@@ -335,7 +330,7 @@ export function BillingCartPanel({
                     key={pct}
                     type="button"
                     onClick={() => handleQuickPercentDiscount(pct)}
-                    className="flex-1 rounded-md border border-border/70 bg-background/80 py-0.5 text-[10px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                    className="min-h-11 flex-1 rounded-lg border bg-card text-sm font-medium hover:bg-muted sm:min-h-9"
                   >
                     {pct}%
                   </button>
@@ -441,19 +436,12 @@ export function BillingCartPanel({
             </div>
           )}
 
-          {/* Grand Total Display */}
-          <div className="flex items-baseline justify-between border-t border-border/80 pt-2.5">
-            <div>
-              <span className="text-sm font-bold text-foreground">Grand Total</span>
-              <p className="text-[10px] text-muted-foreground">Payable by customer</p>
-            </div>
-            <span
-              key={total}
-              className="font-mono text-2xl font-black tracking-tight text-primary animate-rise"
-            >
-              {formatCurrency(total, userCurrency)}
-            </span>
-          </div>
+        </div>}
+      </div>
+      <div className="shrink-0 space-y-2 border-t bg-card p-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-1">
+          <span className="font-medium">Total</span>
+          <span aria-live="polite" className="text-xl font-semibold tabular-nums">{formatCurrency(total,userCurrency)}</span>
         </div>
 
         {/* Action Row */}
@@ -483,11 +471,11 @@ export function BillingCartPanel({
           {canCreateBill && (
             <Button
               type="button"
-              className="h-11 flex-1 gap-2 rounded-xl text-sm font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs active:scale-[0.99] cursor-pointer"
+              className="h-11 flex-1"
               onClick={() => onProceedToPayment?.()}
               disabled={billing.items.length === 0}
             >
-              <span>Proceed to Payment</span>
+              <span>Continue to payment</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           )}

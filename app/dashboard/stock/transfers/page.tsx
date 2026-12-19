@@ -1,4 +1,5 @@
 "use client";
+import { RecordHeader } from "@/components/ui/record-header";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -24,7 +25,7 @@ const TRANSFER_STATUS_COLORS: Record<string, "soft" | "warning" | "default" | "d
   pending: "warning",
   approved: "soft",
   completed: "soft",
-  rejected: "danger"
+  rejected: "danger",
 };
 
 export default function TransfersPage() {
@@ -51,15 +52,25 @@ export default function TransfersPage() {
 
   const { data: prodData } = useQuery({
     queryKey: ["products", outletId, "", 1, 1000],
-    queryFn: () => getJsonWithMeta<Product[]>("/products", token, { outletId: outletId ?? undefined, page: 1, limit: 1000 }),
-    enabled: Boolean(token && showTransferModal && canCreateTransfer)
+    queryFn: () =>
+      getJsonWithMeta<Product[]>("/products", token, { outletId: outletId ?? undefined, page: 1, limit: 1000 }),
+    enabled: Boolean(token && showTransferModal && canCreateTransfer),
   });
   const products: Product[] = prodData?.data ?? [];
 
-  const { data: transfersData, isLoading: loadingTransfers, refetch: refetchTransfers } = useQuery({
+  const {
+    data: transfersData,
+    isLoading: loadingTransfers,
+    refetch: refetchTransfers,
+  } = useQuery({
     queryKey: ["stock-transfers", query.search, query.page, query.limit],
-    queryFn: () => getJson<{ transfers: StockTransfer[]; total: number }>("/stock/transfers", token, { search: query.search || undefined, page: query.page, limit: query.limit }),
-    enabled: Boolean(token) && canReadTransfers
+    queryFn: () =>
+      getJson<{ transfers: StockTransfer[]; total: number }>("/stock/transfers", token, {
+        search: query.search || undefined,
+        page: query.page,
+        limit: query.limit,
+      }),
+    enabled: Boolean(token) && canReadTransfers,
   });
 
   const transferStockMutation = useMutation({
@@ -73,7 +84,7 @@ export default function TransfersPage() {
       setTransferNote("");
       toast.success("Transfer request submitted");
     },
-    onError: (err) => toast.error(getErrorMessage(err, "Failed to transfer stock"))
+    onError: (err) => toast.error(getErrorMessage(err, "Failed to transfer stock")),
   });
 
   const approveTransferMutation = useMutation({
@@ -83,7 +94,7 @@ export default function TransfersPage() {
       qc.invalidateQueries({ queryKey: ["stock-transfers"] });
       toast.success("Transfer approved");
     },
-    onError: (err) => toast.error(getErrorMessage(err, "Failed to approve transfer"))
+    onError: (err) => toast.error(getErrorMessage(err, "Failed to approve transfer")),
   });
 
   const handleTransferSubmit = (e: React.FormEvent) => {
@@ -98,10 +109,10 @@ export default function TransfersPage() {
           productId: item.productId,
           productName: prod?.name || "Unknown",
           qty: item.qty,
-          unit: prod?.unit || "pcs"
+          unit: prod?.unit || "pcs",
         };
       }),
-      note: transferNote
+      note: transferNote,
     });
   };
 
@@ -117,22 +128,20 @@ export default function TransfersPage() {
   const transferTotal = transfersData?.total ?? 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Inventory Transfers</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage incoming and outgoing stock transfers across outlets.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <RecordHeader title="Stock transfers">
         <Button variant="outline" onClick={() => router.push("/dashboard/stock")}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Stock
+          <ArrowLeft />
+          Stock
         </Button>
-      </div>
-
+        {canCreateTransfer && (
+          <Button id="new-transfer-btn" onClick={() => setShowTransferModal(true)}>
+            <ArrowLeftRight />
+            Request transfer
+          </Button>
+        )}
+      </RecordHeader>
       <DataTable
-        title="Stock Transfers"
         isLoading={loadingTransfers}
         data={transfers}
         keyExtractor={(t: StockTransfer) => t._id}
@@ -146,28 +155,26 @@ export default function TransfersPage() {
         onRefetch={() => refetchTransfers()}
         placeholderText="Search transfers..."
         emptyStateText="No inventory transfers logged."
-        headerActions={
-          canCreateTransfer ? (
-            <Button id="new-transfer-btn" onClick={() => setShowTransferModal(true)}>
-              <ArrowLeftRight className="h-4 w-4 mr-2" /> Request Transfer
-            </Button>
-          ) : undefined
-        }
         columns={[
           {
-            key: "createdAt", header: "Date Requested",
-            render: (t: StockTransfer) => <span className="text-xs text-muted">{new Date(t.createdAt).toLocaleDateString("en-IN")}</span>
+            key: "createdAt",
+            header: "Date Requested",
+            render: (t: StockTransfer) => (
+              <span className="text-xs text-muted">{new Date(t.createdAt).toLocaleDateString("en-IN")}</span>
+            ),
           },
           {
-            key: "route", header: "Route",
+            key: "route",
+            header: "Route",
             render: (t: StockTransfer) => (
               <span className="text-xs font-semibold">
                 {t.fromOutletId?.name} ➔ {t.toOutletId?.name}
               </span>
-            )
+            ),
           },
           {
-            key: "items", header: "Items (Qty)",
+            key: "items",
+            header: "Items (Qty)",
             render: (t: StockTransfer) => (
               <div className="flex flex-col gap-0.5">
                 {t.items.map((item: any, idx: number) => (
@@ -176,15 +183,23 @@ export default function TransfersPage() {
                   </span>
                 ))}
               </div>
-            )
+            ),
           },
           {
-            key: "status", header: "Status",
-            render: (t: StockTransfer) => <Badge variant={TRANSFER_STATUS_COLORS[t.status] || "secondary"} className="capitalize text-xs">{t.status}</Badge>
+            key: "status",
+            header: "Status",
+            render: (t: StockTransfer) => (
+              <Badge variant={TRANSFER_STATUS_COLORS[t.status] || "secondary"} className="capitalize text-xs">
+                {t.status}
+              </Badge>
+            ),
           },
           {
-            key: "requestedBy", header: "Requested By",
-            render: (t: StockTransfer) => <span className="text-xs text-muted">{t.requestedBy?.name || "System"}</span>
+            key: "requestedBy",
+            header: "Requested By",
+            render: (t: StockTransfer) => (
+              <span className="text-xs text-muted">{t.requestedBy?.name || "System"}</span>
+            ),
           },
           ...(canApproveTransfer
             ? [
@@ -204,26 +219,38 @@ export default function TransfersPage() {
                         </Button>
                       )}
                     </div>
-                  )
-                }
+                  ),
+                },
               ]
-            : [])
+            : []),
         ]}
       />
 
       {/* MODAL: Create Stock Transfer Request */}
-      <Modal open={showTransferModal && canCreateTransfer} onClose={() => setShowTransferModal(false)} title="Request Stock Transfer" size="md">
+      <Modal
+        open={showTransferModal && canCreateTransfer}
+        onClose={() => setShowTransferModal(false)}
+        title="Request Stock Transfer"
+        size="md"
+      >
         <form onSubmit={handleTransferSubmit} className="space-y-4">
           <div>
             <label className="mb-1 block text-xs font-medium text-muted">Destination Outlet *</label>
-            <Select id="transfer-target" value={transferTargetOutlet} onValueChange={setTransferTargetOutlet}
-              options={outlets.map((o) => ({ value: o._id, label: o.name }))} placeholder="Select destination location..." />
+            <Select
+              id="transfer-target"
+              value={transferTargetOutlet}
+              onValueChange={setTransferTargetOutlet}
+              options={outlets.map((o) => ({ value: o._id, label: o.name }))}
+              placeholder="Select destination location..."
+            />
           </div>
 
           <div>
             <div className="flex justify-between items-center mb-1">
               <label className="text-xs font-medium text-muted">Products & Quantities</label>
-              <Button type="button" variant="soft" size="xs" onClick={addTransferItemRow}>Add Item</Button>
+              <Button type="button" variant="soft" size="xs" onClick={addTransferItemRow}>
+                Add Item
+              </Button>
             </div>
 
             <div className="space-y-2 max-h-48 overflow-y-auto">
@@ -251,8 +278,13 @@ export default function TransfersPage() {
                     }}
                     className="w-20"
                   />
-                  <Button type="button" variant="ghost" size="icon" className="text-danger"
-                    onClick={() => setTransferItems(transferItems.filter((_, i) => i !== idx))}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-danger"
+                    onClick={() => setTransferItems(transferItems.filter((_, i) => i !== idx))}
+                  >
                     ✕
                   </Button>
                 </div>
@@ -265,12 +297,23 @@ export default function TransfersPage() {
 
           <div>
             <label className="mb-1 block text-xs font-medium text-muted">Transfer Note</label>
-            <Input id="transfer-note" value={transferNote} onChange={(e) => setTransferNote(e.target.value)} placeholder="e.g. Urgent stock shortage" />
+            <Input
+              id="transfer-note"
+              value={transferNote}
+              onChange={(e) => setTransferNote(e.target.value)}
+              placeholder="e.g. Urgent stock shortage"
+            />
           </div>
 
           <div className="flex gap-3 pt-2">
-            <Button variant="outline" type="button" className="flex-1" onClick={() => setShowTransferModal(false)}>Cancel</Button>
-            <Button type="submit" className="flex-1" disabled={transferStockMutation.isPending || transferItems.length === 0 || !transferTargetOutlet}>
+            <Button variant="outline" type="button" className="flex-1" onClick={() => setShowTransferModal(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              className="flex-1"
+              disabled={transferStockMutation.isPending || transferItems.length === 0 || !transferTargetOutlet}
+            >
               {transferStockMutation.isPending ? "Sending..." : "Submit Transfer Request"}
             </Button>
           </div>

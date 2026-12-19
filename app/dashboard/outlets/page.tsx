@@ -1,4 +1,5 @@
 "use client";
+import { RecordHeader } from "@/components/ui/record-header";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -20,9 +21,13 @@ import { useAppDispatch } from "@/store/hooks";
 import { setOutlets } from "@/store/authSlice";
 
 const emptyForm = {
-  name: "", address: "", phone: "", email: "",
-  taxEnabled: false, defaultTaxRate: 0,
-  billingModes: ["takeaway", "quick"]
+  name: "",
+  address: "",
+  phone: "",
+  email: "",
+  taxEnabled: false,
+  defaultTaxRate: 0,
+  billingModes: ["takeaway", "quick"],
 };
 
 export default function OutletsPage() {
@@ -40,17 +45,18 @@ export default function OutletsPage() {
   const [query, setQuery] = useQueryStates({
     search: parseAsString.withDefault(""),
     page: parseAsInteger.withDefault(1),
-    limit: parseAsInteger.withDefault(10)
+    limit: parseAsInteger.withDefault(10),
   });
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["outlets", query.search, query.page, query.limit],
-    queryFn: () => outletService.getOutlets(token, {
-      search: query.search || undefined,
-      page: query.page,
-      limit: query.limit
-    }),
-    enabled: Boolean(token) && canReadOutlets
+    queryFn: () =>
+      outletService.getOutlets(token, {
+        search: query.search || undefined,
+        page: query.page,
+        limit: query.limit,
+      }),
+    enabled: Boolean(token) && canReadOutlets,
   });
 
   const dispatch = useAppDispatch();
@@ -72,7 +78,7 @@ export default function OutletsPage() {
       setForm({ ...emptyForm });
       toast.success(editId ? "Outlet updated" : "Outlet created");
     },
-    onError: (err: any) => toast.error(getErrorMessage(err, "Failed to save outlet"))
+    onError: (err: any) => toast.error(getErrorMessage(err, "Failed to save outlet")),
   });
 
   const deleteMutation = useMutation({
@@ -82,41 +88,46 @@ export default function OutletsPage() {
       setDeleteId(null);
       toast.success("Outlet deleted");
     },
-    onError: (err: any) => toast.error(getErrorMessage(err, "Failed to delete outlet"))
+    onError: (err: any) => toast.error(getErrorMessage(err, "Failed to delete outlet")),
   });
 
   const outlets = data?.data?.outlets ?? [];
 
   const openEdit = (outlet: Outlet) => {
     setEditId(outlet._id);
-    setForm({ name: outlet.name, address: outlet.address ?? "", phone: outlet.phone ?? "", email: outlet.email ?? "", taxEnabled: outlet.taxEnabled, defaultTaxRate: outlet.defaultTaxRate, billingModes: outlet.billingModes });
+    setForm({
+      name: outlet.name,
+      address: outlet.address ?? "",
+      phone: outlet.phone ?? "",
+      email: outlet.email ?? "",
+      taxEnabled: outlet.taxEnabled,
+      defaultTaxRate: outlet.defaultTaxRate,
+      billingModes: outlet.billingModes,
+    });
     setShowModal(true);
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Outlets</h1>
-          <p className="text-sm text-muted">Manage all your business locations</p>
-        </div>
-        <div className="flex flex-1 items-center justify-end gap-3 max-sm:w-full max-sm:justify-between">
-          <Input 
-            placeholder="Search outlets..." 
-            value={query.search} 
-            onChange={(e) => setQuery({ search: e.target.value, page: 1 })}
-            className="max-w-xs" 
-          />
-          {canCreateOutlet && (
-            <Button id="create-outlet-btn" onClick={() => { setEditId(null); setForm({ ...emptyForm }); setShowModal(true); }}>
-              <Plus className="h-4 w-4 mr-1.5" /> Add Outlet
-            </Button>
-          )}
-        </div>
-      </div>
+    <div className="space-y-4">
+      <RecordHeader title="Outlets" count={data?.meta?.pagination?.total}>
+        {canCreateOutlet && (
+          <Button
+            id="create-outlet-btn"
+            onClick={() => {
+              setEditId(null);
+              setForm({ ...emptyForm });
+              setShowModal(true);
+            }}
+          >
+            <Plus />
+            Add outlet
+          </Button>
+        )}
+      </RecordHeader>
 
       <DataTable
         isLoading={isLoading}
+        error={isError}
         data={outlets}
         page={data?.meta?.pagination?.page}
         limit={data?.meta?.pagination?.limit}
@@ -140,7 +151,7 @@ export default function OutletsPage() {
                   <p className="text-xs text-muted">{outlet.address || "No address"}</p>
                 </div>
               </div>
-            )
+            ),
           },
           {
             key: "contact",
@@ -151,7 +162,7 @@ export default function OutletsPage() {
                 {outlet.email && <p>{outlet.email}</p>}
                 {!outlet.phone && !outlet.email && <span>—</span>}
               </div>
-            )
+            ),
           },
           {
             key: "billingModes",
@@ -159,20 +170,24 @@ export default function OutletsPage() {
             render: (outlet) => (
               <div className="flex gap-1 flex-wrap">
                 {outlet.billingModes.map((m) => (
-                  <Badge key={m} variant="secondary" className="text-xs capitalize">{m.replace("_", " ")}</Badge>
+                  <Badge key={m} variant="secondary" className="text-xs capitalize">
+                    {m.replace("_", " ")}
+                  </Badge>
                 ))}
               </div>
-            )
+            ),
           },
           {
             key: "tax",
             header: "Tax",
             render: (outlet) =>
               outlet.taxEnabled ? (
-                <Badge variant="warning" className="text-xs">GST {outlet.defaultTaxRate}%</Badge>
+                <Badge variant="warning" className="text-xs">
+                  GST {outlet.defaultTaxRate}%
+                </Badge>
               ) : (
                 <span className="text-xs text-muted">Off</span>
-              )
+              ),
           },
           {
             key: "status",
@@ -186,7 +201,7 @@ export default function OutletsPage() {
                   {outlet.isActive ? "Active" : "Inactive"}
                 </Badge>
               );
-            }
+            },
           },
           ...(canUpdateOutlet || canDeleteOutlet
             ? [
@@ -196,42 +211,84 @@ export default function OutletsPage() {
                   render: (outlet: Outlet) => (
                     <div className="flex gap-2">
                       {canUpdateOutlet && (
-                        <Button variant="outline" size="sm" onClick={() => openEdit(outlet)} id={`edit-outlet-${outlet._id}`}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openEdit(outlet)}
+                          id={`edit-outlet-${outlet._id}`}
+                        >
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
                       )}
                       {canDeleteOutlet && (
-                        <Button variant="ghost" size="icon" className="text-danger" onClick={() => setDeleteId(outlet._id)} id={`delete-outlet-${outlet._id}`}>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-danger"
+                          onClick={() => setDeleteId(outlet._id)}
+                          id={`delete-outlet-${outlet._id}`}
+                        >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       )}
                     </div>
-                  )
-                }
+                  ),
+                },
               ]
-            : [])
+            : []),
         ]}
       />
 
-      <Modal open={showModal && (editId ? canUpdateOutlet : canCreateOutlet)} onClose={() => setShowModal(false)}
-        title={editId ? "Edit Outlet" : "Create Outlet"} size="md">
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); saveMutation.mutate(form); }}>
+      <Modal
+        open={showModal && (editId ? canUpdateOutlet : canCreateOutlet)}
+        onClose={() => setShowModal(false)}
+        title={editId ? "Edit Outlet" : "Create Outlet"}
+        size="md"
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveMutation.mutate(form);
+          }}
+        >
           <div>
             <label className="mb-1 block text-xs font-medium text-muted">Outlet Name *</label>
-            <Input id="outlet-name" required value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="e.g. Anand Outlet" />
+            <Input
+              id="outlet-name"
+              required
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              placeholder="e.g. Anand Outlet"
+            />
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-muted">Address</label>
-            <Input id="outlet-address" value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} placeholder="Street, City" />
+            <Input
+              id="outlet-address"
+              value={form.address}
+              onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
+              placeholder="Street, City"
+            />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted">Phone</label>
-              <Input id="outlet-phone" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} placeholder="+91..." />
+              <Input
+                id="outlet-phone"
+                value={form.phone}
+                onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                placeholder="+91..."
+              />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted">Email</label>
-              <Input id="outlet-email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} placeholder="outlet@..." />
+              <Input
+                id="outlet-email"
+                value={form.email}
+                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                placeholder="outlet@..."
+              />
             </div>
           </div>
           <div className="flex items-center justify-between rounded-2xl border border-border p-3">
@@ -239,29 +296,45 @@ export default function OutletsPage() {
               <p className="text-sm font-medium">Enable GST/Tax</p>
               <p className="text-xs text-muted">Apply tax on all bills</p>
             </div>
-            <Switch id="outlet-tax-toggle" checked={form.taxEnabled} onCheckedChange={(v) => setForm((f) => ({ ...f, taxEnabled: v }))} />
+            <Switch
+              id="outlet-tax-toggle"
+              checked={form.taxEnabled}
+              onCheckedChange={(v) => setForm((f) => ({ ...f, taxEnabled: v }))}
+            />
           </div>
           {form.taxEnabled && (
             <div>
               <label className="mb-1 block text-xs font-medium text-muted">Default Tax Rate (%)</label>
-              <Input id="outlet-tax-rate" type="number" min={0} max={100} value={form.defaultTaxRate}
-                onChange={(e) => setForm((f) => ({ ...f, defaultTaxRate: Number(e.target.value) }))} />
+              <Input
+                id="outlet-tax-rate"
+                type="number"
+                min={0}
+                max={100}
+                value={form.defaultTaxRate}
+                onChange={(e) => setForm((f) => ({ ...f, defaultTaxRate: Number(e.target.value) }))}
+              />
             </div>
           )}
           <div className="flex gap-3 pt-2">
-            <Button variant="outline" type="button" className="flex-1" onClick={() => setShowModal(false)}>Cancel</Button>
+            <Button variant="outline" type="button" className="flex-1" onClick={() => setShowModal(false)}>
+              Cancel
+            </Button>
             <Button type="submit" className="flex-1" disabled={saveMutation.isPending}>
-              {saveMutation.isPending ? "Saving..." : (editId ? "Save Changes" : "Create Outlet")}
+              {saveMutation.isPending ? "Saving..." : editId ? "Save Changes" : "Create Outlet"}
             </Button>
           </div>
         </form>
       </Modal>
 
-      <ConfirmDialog open={!!deleteId} onClose={() => setDeleteId(null)}
+      <ConfirmDialog
+        open={!!deleteId}
+        onClose={() => setDeleteId(null)}
         onConfirm={() => deleteId && deleteMutation.mutate(deleteId)}
         title="Deactivate Outlet?"
         message="This outlet will be hidden from billing and operations. You can re-enable it later."
-        confirmLabel="Deactivate" loading={deleteMutation.isPending} />
+        confirmLabel="Deactivate"
+        loading={deleteMutation.isPending}
+      />
     </div>
   );
 }

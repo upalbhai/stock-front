@@ -4,15 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  IndianRupee,
-  Phone,
-  Mail,
-  MapPin,
-  ShoppingBag,
-  CreditCard,
-} from "lucide-react";
+import { ArrowLeft, IndianRupee, Phone, Mail, MapPin, ShoppingBag, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -96,29 +88,29 @@ export default function DealerDetailPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link href={APP_ROUTES.DEALERS}>
-            <Button variant="outline" size="sm">
-              <ArrowLeft className="h-4 w-4 mr-1" />
-              Back
-            </Button>
-          </Link>
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <Button asChild variant="outline">
+            <Link href={APP_ROUTES.DEALERS}>
+              <ArrowLeft />
+              Dealers
+            </Link>
+          </Button>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">
+            <h1 className="text-xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
               {isLoading ? "Loading..." : dealer?.name || "Dealer"}
             </h1>
-            {dealer?.contactPerson && (
-              <p className="text-sm text-muted-foreground">{dealer.contactPerson}</p>
-            )}
+            {dealer?.contactPerson && <p className="text-sm text-muted-foreground">{dealer.contactPerson}</p>}
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Link href={`${APP_ROUTES.PURCHASE_ORDER_NEW}?dealerId=${id}`}>
-            <Button variant="outline" size="sm">
-              <ShoppingBag className="h-4 w-4 mr-1" />
-              New Purchase Order
+        <div className="flex flex-wrap items-center gap-2">
+          {hasPermission("purchase_orders", "create") && (
+            <Button asChild variant="outline">
+              <Link href={`${APP_ROUTES.PURCHASE_ORDER_NEW}?dealerId=${id}`}>
+                <ShoppingBag />
+                New order
+              </Link>
             </Button>
-          </Link>
+          )}
           {canPay && (dealer?.outstandingPayable || 0) > 0 && (
             <Button
               size="sm"
@@ -185,9 +177,7 @@ export default function DealerDetailPage() {
                 <span>{formatCurrency(dealer.outstandingPayable || 0, currency)}</span>
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                {dealer.outstandingPayable > 0
-                  ? "Amount owed to this dealer"
-                  : "All bills settled"}
+                {dealer.outstandingPayable > 0 ? "Amount owed to this dealer" : "All bills settled"}
               </p>
             </CardContent>
           </Card>
@@ -196,11 +186,9 @@ export default function DealerDetailPage() {
 
       <Tabs defaultValue="ledger">
         <TabsList>
-          <TabsTrigger value="ledger">Ledger Transactions</TabsTrigger>
-          <TabsTrigger value="orders">Purchase Orders ({purchaseOrders.length})</TabsTrigger>
-          <TabsTrigger value="products">
-            Supplied Products ({dealer?.suppliedProducts?.length || 0})
-          </TabsTrigger>
+          <TabsTrigger value="ledger">Ledger</TabsTrigger>
+          <TabsTrigger value="orders">Orders ({purchaseOrders.length})</TabsTrigger>
+          <TabsTrigger value="products">Supplied Products ({dealer?.suppliedProducts?.length || 0})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="ledger" className="mt-4">
@@ -225,42 +213,40 @@ export default function DealerDetailPage() {
                         {tx.type === "purchase"
                           ? "Stock Received"
                           : tx.type === "payment"
-                          ? "Payment Made"
-                          : tx.type}
+                            ? "Payment Made"
+                            : tx.type}
                       </Badge>
                     ),
                   },
                   {
                     key: "note",
-                    header: "Reference / Note",
+                    header: "Reference",
+                    mobile: "details",
                     render: (tx: DealerTransaction) => (
                       <div className="text-xs">
                         <p>{tx.note || "—"}</p>
-                        {tx.referenceNumber && (
-                          <p className="text-muted-foreground">Ref: {tx.referenceNumber}</p>
-                        )}
+                        {tx.referenceNumber && <p className="text-muted-foreground">Ref: {tx.referenceNumber}</p>}
                       </div>
                     ),
                   },
                   {
                     key: "credit",
-                    header: "+Payable",
-                    render: (tx: DealerTransaction) =>
-                      tx.credit > 0 ? formatCurrency(tx.credit, currency) : "—",
+                    header: "Payable",
+                    mobile: "summary",
+                    render: (tx: DealerTransaction) => (tx.credit > 0 ? formatCurrency(tx.credit, currency) : "—"),
                   },
                   {
                     key: "debit",
-                    header: "-Paid",
-                    render: (tx: DealerTransaction) =>
-                      tx.debit > 0 ? formatCurrency(tx.debit, currency) : "—",
+                    header: "Paid",
+                    mobile: "summary",
+                    render: (tx: DealerTransaction) => (tx.debit > 0 ? formatCurrency(tx.debit, currency) : "—"),
                   },
                   {
                     key: "balanceAfter",
                     header: "Balance",
+                    mobile: "summary",
                     render: (tx: DealerTransaction) => (
-                      <span className="font-medium">
-                        {formatCurrency(tx.balanceAfter, currency)}
-                      </span>
+                      <span className="font-medium">{formatCurrency(tx.balanceAfter, currency)}</span>
                     ),
                   },
                 ]}
@@ -306,9 +292,7 @@ export default function DealerDetailPage() {
                   {
                     key: "createdAt",
                     header: "Date",
-                    render: (po: PurchaseOrder) => (
-                      <span className="text-xs">{formatDateTime(po.createdAt)}</span>
-                    ),
+                    render: (po: PurchaseOrder) => <span className="text-xs">{formatDateTime(po.createdAt)}</span>,
                   },
                 ]}
               />
@@ -325,8 +309,7 @@ export default function DealerDetailPage() {
                   {
                     key: "productId",
                     header: "Product",
-                    render: (sp: any) =>
-                      typeof sp.productId === "object" ? sp.productId.name : sp.productId,
+                    render: (sp: any) => (typeof sp.productId === "object" ? sp.productId.name : sp.productId),
                   },
                   {
                     key: "lastUnitCost",
@@ -336,8 +319,7 @@ export default function DealerDetailPage() {
                   {
                     key: "lastOrderedAt",
                     header: "Last Ordered",
-                    render: (sp: any) =>
-                      sp.lastOrderedAt ? formatDateTime(sp.lastOrderedAt) : "—",
+                    render: (sp: any) => (sp.lastOrderedAt ? formatDateTime(sp.lastOrderedAt) : "—"),
                   },
                 ]}
               />
@@ -375,9 +357,7 @@ export default function DealerDetailPage() {
             <label className="block text-xs font-medium mb-1">Payment Method</label>
             <Select
               value={payForm.paymentMethod}
-              onValueChange={(val) =>
-                setPayForm((f) => ({ ...f, paymentMethod: val }))
-              }
+              onValueChange={(val) => setPayForm((f) => ({ ...f, paymentMethod: val }))}
               options={[
                 { value: "cash", label: "Cash" },
                 { value: "upi", label: "UPI" },
@@ -397,10 +377,7 @@ export default function DealerDetailPage() {
           </div>
           <div>
             <label className="block text-xs font-medium mb-1">Note</label>
-            <Input
-              value={payForm.note}
-              onChange={(e) => setPayForm((f) => ({ ...f, note: e.target.value }))}
-            />
+            <Input value={payForm.note} onChange={(e) => setPayForm((f) => ({ ...f, note: e.target.value }))} />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setPayOpen(false)}>

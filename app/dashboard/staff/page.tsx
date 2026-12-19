@@ -1,4 +1,5 @@
 "use client";
+import { RecordHeader, RecordSummary } from "@/components/ui/record-header";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,10 +8,7 @@ import {
   Pencil,
   Trash2,
   Key,
-  Users,
   Shield,
-  Store,
-  CheckCircle2,
   Phone,
   Check,
   ChevronDown,
@@ -21,7 +19,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ChangePasswordDialog } from "@/components/users/change-password-dialog";
@@ -56,7 +53,11 @@ const MODULE_GROUPS: ModuleGroup[] = [
     groupName: "Sales & POS Operations",
     icon: "🛒",
     modules: [
-      { key: "billing", label: "Billing & Register", actions: ["create", "read", "update", "refund", "void", "print"] },
+      {
+        key: "billing",
+        label: "Billing & Register",
+        actions: ["create", "read", "update", "refund", "void", "print"],
+      },
       { key: "invoices", label: "GST Tax Invoices", actions: ["create", "read", "print", "export"] },
       { key: "customers", label: "Customer Khata", actions: ["create", "read", "update", "delete", "collect"] },
     ],
@@ -171,11 +172,16 @@ export default function StaffPage() {
     setValue(
       "customPermissions",
       { ...watchedCustomPermissions, [module]: next },
-      { shouldDirty: true, shouldTouch: true }
+      { shouldDirty: true, shouldTouch: true },
     );
   };
 
-  const { data: staffData, isLoading, refetch } = useQuery({
+  const {
+    data: staffData,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["staff", search],
     queryFn: () => userService.getUsers(token, { search: search || undefined }),
     enabled: Boolean(token) && canReadUsers,
@@ -213,9 +219,7 @@ export default function StaffPage() {
         payload.isActive = body.isActive;
       }
 
-      return editId
-        ? userService.updateUser(editId, payload, token)
-        : userService.createUser(payload, token);
+      return editId ? userService.updateUser(editId, payload, token) : userService.createUser(payload, token);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["staff"] });
@@ -254,7 +258,7 @@ export default function StaffPage() {
   const activeStaff = React.useMemo(() => users.filter((u) => u.isActive), [users]);
   const managersCount = React.useMemo(
     () => users.filter((u) => u.role === "manager" || u.role === "owner").length,
-    [users]
+    [users],
   );
 
   const selectedRoleObj = roles.find((r: any) => r._id === watchedRoleId);
@@ -262,7 +266,7 @@ export default function StaffPage() {
   const customOverrideCount = React.useMemo(() => {
     return Object.values(watchedCustomPermissions).reduce(
       (sum, actions) => sum + (Array.isArray(actions) ? actions.length : 0),
-      0
+      0,
     );
   }, [watchedCustomPermissions]);
 
@@ -291,16 +295,16 @@ export default function StaffPage() {
       }
     }
     setShowPermissions(Object.keys(perms).length > 0);
-    const normalizedOutlets = (u.outletIds || []).map((o: any) =>
-      typeof o === "string" ? o : o?._id ?? ""
-    ).filter(Boolean);
+    const normalizedOutlets = (u.outletIds || [])
+      .map((o: any) => (typeof o === "string" ? o : (o?._id ?? "")))
+      .filter(Boolean);
 
     reset({
       name: u.name || "",
       phone: u.phone || "",
       email: u.email ?? "",
       role: u.role || "staff",
-      roleId: typeof u.roleId === "object" ? u.roleId?._id ?? "" : u.roleId ?? "",
+      roleId: typeof u.roleId === "object" ? (u.roleId?._id ?? "") : (u.roleId ?? ""),
       outletIds: normalizedOutlets,
       isActive: u.isActive ?? true,
       customPermissions: perms,
@@ -319,118 +323,32 @@ export default function StaffPage() {
   const onInvalid = (formErrors: FieldErrors<StaffFormValues>) => {
     const firstError = Object.values(formErrors).find((err) => typeof err?.message === "string");
     toast.error(
-      typeof firstError?.message === "string"
-        ? firstError.message
-        : "Please check the highlighted form fields"
+      typeof firstError?.message === "string" ? firstError.message : "Please check the highlighted form fields",
     );
   };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Team & Staff Accounts
-            </h1>
-            <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-xs">
-              Workforce
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Manage cashier terminals, store managers, assigned outlets, and per-user permission overrides.
-          </p>
-        </div>
-
+    <div className="space-y-4">
+      <RecordHeader title="Staff" count={staffData && users.length}>
         {canCreate && (
-          <Button
-            id="add-staff-btn"
-            onClick={openCreate}
-            className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add Staff Member</span>
+          <Button id="add-staff-btn" onClick={openCreate}>
+            <Plus />
+            Add staff
           </Button>
         )}
-      </div>
-
-      {/* Overview KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Total Staff
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {users.length} Members
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Registered team accounts</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
-              <Users className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Active Staff
-              </p>
-              <p className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight mt-1 truncate">
-                {activeStaff.length} Online
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Authorized for POS checkouts</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-500/20">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Managers & Leads
-              </p>
-              <p className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 tracking-tight mt-1 truncate">
-                {managersCount} Leaders
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Store & franchise supervisors</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-500/20">
-              <Shield className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Store Outlets
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {outlets.length} Branches
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Active retail locations</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20">
-              <Store className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Staff Directory Table */}
+      </RecordHeader>
+      {!!users.length && (
+        <RecordSummary
+          items={[
+            ["Active staff", activeStaff.length],
+            ["Managers", managersCount],
+            ["Outlets", outlets.length],
+          ]}
+        />
+      )}
       <DataTable
-        title="Staff Directory"
-        description="Active terminal users, assigned security roles, custom overrides, and branch authorizations."
         isLoading={isLoading}
+        error={isError}
         data={users}
         keyExtractor={(u) => u._id}
         searchQuery={search}
@@ -471,35 +389,23 @@ export default function StaffPage() {
             key: "role",
             header: "Security Role & Overrides",
             render: (u) => {
-              const customCount = (u.customPermissions || []).reduce(
-                (acc, p) => acc + (p.actions?.length || 0),
-                0
-              );
+              const customCount = (u.customPermissions || []).reduce((acc, p) => acc + (p.actions?.length || 0), 0);
               return (
                 <div className="flex flex-col items-start gap-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <Badge
-                      variant={
-                        u.role === "owner"
-                          ? "default"
-                          : u.role === "manager"
-                            ? "soft"
-                            : "secondary"
-                      }
+                      variant={u.role === "owner" ? "default" : u.role === "manager" ? "soft" : "secondary"}
                       className="capitalize font-semibold text-xs"
                     >
                       {typeof u.roleId === "object" && u.roleId?.name ? u.roleId.name : u.role}
                     </Badge>
                     {customCount > 0 && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 px-1.5 py-0.5 text-[10px] font-semibold">
-                        <Sparkles className="h-2.5 w-2.5" />
-                        +{customCount} custom
+                        <Sparkles className="h-2.5 w-2.5" />+{customCount} custom
                       </span>
                     )}
                   </div>
-                  {u.role === "owner" && (
-                    <p className="text-[10px] text-muted-foreground">Full Franchise Access</p>
-                  )}
+                  {u.role === "owner" && <p className="text-[10px] text-muted-foreground">Full Franchise Access</p>}
                 </div>
               );
             },
@@ -553,53 +459,53 @@ export default function StaffPage() {
           },
           ...(canUpdate || canDelete
             ? [
-              {
-                key: "actions",
-                header: "",
-                className: "text-right",
-                render: (u: StaffUser) => (
-                  <div className="flex items-center justify-end gap-1.5">
-                    {canUpdate && (
-                      <>
+                {
+                  key: "actions",
+                  header: "",
+                  className: "text-right",
+                  render: (u: StaffUser) => (
+                    <div className="flex items-center justify-end gap-1.5">
+                      {canUpdate && (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 px-2.5 text-xs font-medium gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                            onClick={() => openEdit(u)}
+                            title="Edit Staff Member & Permissions"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            <span className="hidden xl:inline">Edit</span>
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-muted-foreground hover:text-blue-600 hover:border-blue-500/30 cursor-pointer"
+                            onClick={() => {
+                              setPasswordUser(u);
+                              setShowPasswordModal(true);
+                            }}
+                            title="Change Password"
+                          >
+                            <Key className="h-3.5 w-3.5" />
+                          </Button>
+                        </>
+                      )}
+                      {canDelete && u.role !== "owner" && (
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-8 px-2.5 text-xs font-medium gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
-                          onClick={() => openEdit(u)}
-                          title="Edit Staff Member & Permissions"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:border-destructive/30 cursor-pointer"
+                          onClick={() => setDeleteId(u._id)}
+                          title="Deactivate Staff Account"
                         >
-                          <Pencil className="h-3.5 w-3.5" />
-                          <span className="hidden xl:inline">Edit</span>
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-muted-foreground hover:text-blue-600 hover:border-blue-500/30 cursor-pointer"
-                          onClick={() => {
-                            setPasswordUser(u);
-                            setShowPasswordModal(true);
-                          }}
-                          title="Change Password"
-                        >
-                          <Key className="h-3.5 w-3.5" />
-                        </Button>
-                      </>
-                    )}
-                    {canDelete && u.role !== "owner" && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive hover:border-destructive/30 cursor-pointer"
-                        onClick={() => setDeleteId(u._id)}
-                        title="Deactivate Staff Account"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </div>
-                ),
-              },
-            ]
+                      )}
+                    </div>
+                  ),
+                },
+              ]
             : []),
         ]}
       />
@@ -732,7 +638,7 @@ export default function StaffPage() {
                       "rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5",
                       isSelected
                         ? "bg-primary text-white border-primary shadow-2xs"
-                        : "bg-card border-border/70 text-muted-foreground hover:text-foreground hover:border-border"
+                        : "bg-card border-border/70 text-muted-foreground hover:text-foreground hover:border-border",
                     )}
                   >
                     {isSelected && <Check className="h-3.5 w-3.5" />}
@@ -756,9 +662,7 @@ export default function StaffPage() {
               >
                 <div className="flex items-center gap-2">
                   <Shield className="h-4 w-4 text-primary" />
-                  <span className="text-xs font-bold text-foreground">
-                    Custom Permission Overrides
-                  </span>
+                  <span className="text-xs font-bold text-foreground">Custom Permission Overrides</span>
                   {customOverrideCount > 0 && (
                     <Badge variant="soft" className="text-[10px] px-1.5 py-0">
                       {customOverrideCount} active
@@ -766,7 +670,10 @@ export default function StaffPage() {
                   )}
                 </div>
                 <ChevronDown
-                  className={cn("h-4 w-4 text-muted-foreground transition-transform", showPermissions && "rotate-180")}
+                  className={cn(
+                    "h-4 w-4 text-muted-foreground transition-transform",
+                    showPermissions && "rotate-180",
+                  )}
                 />
               </button>
 
@@ -775,10 +682,8 @@ export default function StaffPage() {
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <p className="text-[11px] text-muted-foreground">
                       Granted on top of role{" "}
-                      <span className="font-semibold text-foreground">
-                        {selectedRoleObj?.name || "defaults"}
-                      </span>
-                      . Highlighted soft badges are inherited from the role.
+                      <span className="font-semibold text-foreground">{selectedRoleObj?.name || "defaults"}</span>.
+                      Highlighted soft badges are inherited from the role.
                     </p>
                     {customOverrideCount > 0 && (
                       <button
@@ -803,9 +708,7 @@ export default function StaffPage() {
                             key={mod.key}
                             className="p-2.5 rounded-lg border border-border/60 bg-card space-y-1.5"
                           >
-                            <span className="text-xs font-semibold text-foreground block">
-                              {mod.label}
-                            </span>
+                            <span className="text-xs font-semibold text-foreground block">{mod.label}</span>
                             <div className="flex flex-wrap gap-1">
                               {mod.actions.map((action) => {
                                 const isCustomChecked = (watchedCustomPermissions[mod.key] ?? []).includes(action);
@@ -828,7 +731,7 @@ export default function StaffPage() {
                                         ? "bg-primary/15 border-primary/30 text-primary font-semibold cursor-not-allowed"
                                         : isCustomChecked
                                           ? "bg-primary text-white border-primary font-semibold cursor-pointer shadow-2xs"
-                                          : "bg-muted/40 text-muted-foreground border-border/50 hover:text-foreground hover:border-border cursor-pointer"
+                                          : "bg-muted/40 text-muted-foreground border-border/50 hover:text-foreground hover:border-border cursor-pointer",
                                     )}
                                     title={
                                       isRoleChecked

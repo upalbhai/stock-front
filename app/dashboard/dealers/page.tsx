@@ -1,31 +1,18 @@
 "use client";
+import { OptionGroup } from "@/components/ui/option-group";
+import { RecordHeader } from "@/components/ui/record-header";
 
 import * as React from "react";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Plus,
-  Truck,
-  IndianRupee,
-  Phone,
-  AlertCircle,
-  CheckCircle2,
-  ArrowRight,
-  RefreshCw,
-  Search,
-  Pencil,
-  Trash2,
-  ShoppingBag,
-} from "lucide-react";
+import { Plus, Truck, Phone, CheckCircle2, ArrowRight, Pencil, Trash2, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { DataTable } from "@/components/ui/data-table";
-import { StatsCard } from "@/components/ui/stats-card";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useFeature } from "@/hooks/useFeature";
 import { dealerService } from "@/services/dealer.service";
@@ -85,7 +72,7 @@ export default function DealersPage() {
     note: "",
   });
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["dealers", query.page, query.limit, query.search, activeTab, outletId],
     queryFn: () =>
       dealerService.getDealers(token, {
@@ -110,8 +97,7 @@ export default function DealersPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: any }) =>
-      dealerService.updateDealer(id, payload, token),
+    mutationFn: ({ id, payload }: { id: string; payload: any }) => dealerService.updateDealer(id, payload, token),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["dealers"] });
       toast.success("Dealer updated");
@@ -131,8 +117,7 @@ export default function DealersPage() {
   });
 
   const payMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: any }) =>
-      dealerService.addPayment(id, payload, token),
+    mutationFn: ({ id, payload }: { id: string; payload: any }) => dealerService.addPayment(id, payload, token),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["dealers"] });
       toast.success("Payment recorded");
@@ -189,184 +174,154 @@ export default function DealersPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4">
+      <RecordHeader title="Dealers" count={data && total}>
+        {canCreate && (
+          <Button onClick={() => setShowCreateModal(true)}>
+            <Plus />
+            Add dealer
+          </Button>
+        )}
+      </RecordHeader>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 sm:p-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dealers & Suppliers</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage suppliers, track payable balances, and place purchase orders.
+          <p className="text-sm text-muted-foreground">Amount to pay</p>
+          <p className="text-xl font-semibold tabular-nums">
+            {data ? formatCurrency(totalPayable, currency) : "…"}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            <RefreshCw className="h-4 w-4 mr-1" />
-            Refresh
-          </Button>
-          {canCreate && (
-            <Button size="sm" onClick={() => setShowCreateModal(true)}>
-              <Plus className="h-4 w-4 mr-1" />
-              Add Dealer
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatsCard label="Total Dealers" value={total} icon={<Truck className="h-5 w-5" />} />
-        <StatsCard
-          label="Dealers with Dues"
-          value={dealersWithDue}
-          color={dealersWithDue > 0 ? "warning" : "default"}
-          icon={<AlertCircle className="h-5 w-5" />}
-        />
-        <StatsCard
-          label="Total Payable Due"
-          value={formatCurrency(totalPayable, currency)}
-          color={totalPayable > 0 ? "danger" : "success"}
-          icon={<IndianRupee className="h-5 w-5" />}
+        <OptionGroup
+          label="Dealer balance"
+          value={activeTab}
+          onChange={(v) => {
+            setActiveTab(v as typeof activeTab);
+            setQuery({ page: 1 });
+          }}
+          options={[
+            ["all", "All dealers"],
+            ["due", `Payment due (${dealersWithDue})`],
+          ]}
         />
       </div>
-
-      <Card>
-        <CardContent className="p-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Tabs
-              value={activeTab}
-              onValueChange={(v) => {
-                setActiveTab(v as "all" | "due");
-                setQuery({ page: 1 });
-              }}
-            >
-              <TabsList>
-                <TabsTrigger value="all">All Dealers</TabsTrigger>
-                <TabsTrigger value="due">Payable Due</TabsTrigger>
-              </TabsList>
-            </Tabs>
-
-            <div className="relative w-full sm:w-72">
-              <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search name, phone, GSTIN..."
-                className="pl-9"
-                value={query.search}
-                onChange={(e) => setQuery({ search: e.target.value, page: 1 })}
-              />
-            </div>
-          </div>
-
-          <DataTable
-            loading={isLoading}
-            data={dealers}
-            columns={[
-              {
-                key: "name",
-                header: "Dealer",
-                render: (d: Dealer) => (
-                  <div>
-                    <Link
-                      href={APP_ROUTES.dealerDetail(d._id)}
-                      className="font-medium text-primary hover:underline"
-                    >
-                      {d.name}
-                    </Link>
-                    {d.contactPerson && (
-                      <p className="text-xs text-muted-foreground">{d.contactPerson}</p>
-                    )}
+      <DataTable
+        isLoading={isLoading}
+        error={isError}
+        data={dealers}
+        totalItems={total}
+        page={query.page}
+        limit={query.limit}
+        onPageChange={(page) => setQuery({ page })}
+        onLimitChange={(limit) => setQuery({ limit, page: 1 })}
+        searchQuery={query.search}
+        onSearchChange={(search) => setQuery({ search, page: 1 })}
+        onRefetch={() => refetch()}
+        placeholderText="Dealer, phone or GSTIN"
+        emptyStateText="No dealers match this view."
+        columns={[
+          {
+            key: "name",
+            header: "Dealer",
+            render: (d: Dealer) => (
+              <div>
+                <Link href={APP_ROUTES.dealerDetail(d._id)} className="font-medium text-primary hover:underline">
+                  {d.name}
+                </Link>
+                {d.contactPerson && <p className="text-xs text-muted-foreground">{d.contactPerson}</p>}
+              </div>
+            ),
+          },
+          {
+            key: "phone",
+            header: "Contact",
+            render: (d: Dealer) => (
+              <div className="text-xs space-y-0.5">
+                {d.phone && (
+                  <div className="flex items-center gap-1">
+                    <Phone className="h-3 w-3 text-muted-foreground" />
+                    <span>{d.phone}</span>
                   </div>
-                ),
-              },
-              {
-                key: "phone",
-                header: "Contact",
-                render: (d: Dealer) => (
-                  <div className="text-xs space-y-0.5">
-                    {d.phone && (
-                      <div className="flex items-center gap-1">
-                        <Phone className="h-3 w-3 text-muted-foreground" />
-                        <span>{d.phone}</span>
-                      </div>
-                    )}
-                    {d.email && <p className="text-muted-foreground">{d.email}</p>}
-                  </div>
-                ),
-              },
-              {
-                key: "gstin",
-                header: "GSTIN",
-                render: (d: Dealer) => (
-                  <span className="text-xs font-mono">{d.gstin || "—"}</span>
-                ),
-              },
-              {
-                key: "outstandingPayable",
-                header: "Payable Due",
-                render: (d: Dealer) =>
-                  d.outstandingPayable > 0 ? (
-                    <Badge variant="warning">{formatCurrency(d.outstandingPayable, currency)}</Badge>
-                  ) : (
-                    <Badge variant="soft">
-                      <CheckCircle2 className="h-3 w-3 mr-1" />
-                      Settled
-                    </Badge>
-                  ),
-              },
-              {
-                key: "actions",
-                header: "Actions",
-                render: (d: Dealer) => (
-                  <div className="flex items-center gap-1.5">
+                )}
+                {d.email && <p className="text-muted-foreground">{d.email}</p>}
+              </div>
+            ),
+          },
+          {
+            key: "gstin",
+            header: "GSTIN",
+            mobile: "details",
+            render: (d: Dealer) => <span className="text-xs font-mono">{d.gstin || "—"}</span>,
+          },
+          {
+            key: "outstandingPayable",
+            header: "Amount due",
+            mobile: "summary",
+            render: (d: Dealer) =>
+              d.outstandingPayable > 0 ? (
+                <Badge variant="warning">{formatCurrency(d.outstandingPayable, currency)}</Badge>
+              ) : (
+                <Badge variant="soft">
+                  <CheckCircle2 className="h-3 w-3 mr-1" />
+                  Settled
+                </Badge>
+              ),
+          },
+          {
+            key: "actions",
+            header: "Actions",
+            render: (d: Dealer) => (
+              <div className="flex items-center gap-1.5">
+                {hasPermission("purchase_orders", "create") && (
+                  <Button asChild variant="outline" size="sm">
                     <Link href={`${APP_ROUTES.PURCHASE_ORDER_NEW}?dealerId=${d._id}`}>
-                      <Button variant="outline" size="sm" title="New Purchase Order">
-                        <ShoppingBag className="h-3.5 w-3.5 mr-1" />
-                        Order
-                      </Button>
+                      <ShoppingBag />
+                      Order
                     </Link>
-                    {canPay && d.outstandingPayable > 0 && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setPayingDealer(d);
-                          setPayForm({
-                            amount: String(d.outstandingPayable),
-                            paymentMethod: "cash",
-                            referenceNumber: "",
-                            note: "",
-                          });
-                        }}
-                      >
-                        Pay
-                      </Button>
-                    )}
-                    {canUpdate && (
-                      <Button variant="ghost" size="sm" onClick={() => openEdit(d)}>
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                    {canDelete && (
-                      <Button variant="ghost" size="sm" onClick={() => setDeletingDealer(d)}>
-                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                      </Button>
-                    )}
-                    <Link href={APP_ROUTES.dealerDetail(d._id)}>
-                      <Button variant="ghost" size="sm">
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </Link>
-                  </div>
-                ),
-              },
-            ]}
-          />
-        </CardContent>
-      </Card>
-
+                  </Button>
+                )}
+                {canPay && d.outstandingPayable > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setPayingDealer(d);
+                      setPayForm({
+                        amount: String(d.outstandingPayable),
+                        paymentMethod: "cash",
+                        referenceNumber: "",
+                        note: "",
+                      });
+                    }}
+                  >
+                    Pay
+                  </Button>
+                )}
+                {canUpdate && (
+                  <Button variant="ghost" size="icon" aria-label={"Edit " + d.name} onClick={() => openEdit(d)}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+                {canDelete && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={"Delete " + d.name}
+                    onClick={() => setDeletingDealer(d)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                  </Button>
+                )}
+                <Button asChild variant="ghost" size="icon">
+                  <Link href={APP_ROUTES.dealerDetail(d._id)} aria-label={"Ledger for " + d.name}>
+                    <ArrowRight />
+                  </Link>
+                </Button>
+              </div>
+            ),
+          },
+        ]}
+      />
       {/* Create Dealer Modal */}
-      <Modal
-        open={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        title="Add New Dealer"
-      >
+      <Modal open={showCreateModal} onClose={() => setShowCreateModal(false)} title="Add New Dealer">
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -465,11 +420,7 @@ export default function DealersPage() {
       </Modal>
 
       {/* Edit Dealer Modal */}
-      <Modal
-        open={Boolean(editingDealer)}
-        onClose={() => setEditingDealer(null)}
-        title="Edit Dealer"
-      >
+      <Modal open={Boolean(editingDealer)} onClose={() => setEditingDealer(null)} title="Edit Dealer">
         <form
           className="space-y-3"
           onSubmit={(e) => {
@@ -561,7 +512,7 @@ export default function DealersPage() {
       <Modal
         open={Boolean(payingDealer)}
         onClose={() => setPayingDealer(null)}
-        title={`Record Payment — ${payingDealer?.name || ""}`}
+        title={`Pay ${payingDealer?.name || "dealer"}`}
       >
         <form
           className="space-y-3"
@@ -601,9 +552,7 @@ export default function DealersPage() {
             <label className="block text-xs font-medium mb-1">Payment Method</label>
             <Select
               value={payForm.paymentMethod}
-              onValueChange={(val) =>
-                setPayForm((f) => ({ ...f, paymentMethod: val }))
-              }
+              onValueChange={(val) => setPayForm((f) => ({ ...f, paymentMethod: val }))}
               options={[
                 { value: "cash", label: "Cash" },
                 { value: "upi", label: "UPI" },
@@ -623,10 +572,7 @@ export default function DealersPage() {
           </div>
           <div>
             <label className="block text-xs font-medium mb-1">Note</label>
-            <Input
-              value={payForm.note}
-              onChange={(e) => setPayForm((f) => ({ ...f, note: e.target.value }))}
-            />
+            <Input value={payForm.note} onChange={(e) => setPayForm((f) => ({ ...f, note: e.target.value }))} />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setPayingDealer(null)}>
@@ -640,11 +586,7 @@ export default function DealersPage() {
       </Modal>
 
       {/* Delete Confirmation */}
-      <Modal
-        open={Boolean(deletingDealer)}
-        onClose={() => setDeletingDealer(null)}
-        title="Delete Dealer"
-      >
+      <Modal open={Boolean(deletingDealer)} onClose={() => setDeletingDealer(null)} title="Delete Dealer">
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
             Are you sure you want to delete <strong>{deletingDealer?.name}</strong>?

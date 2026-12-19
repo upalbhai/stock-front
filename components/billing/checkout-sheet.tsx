@@ -1,6 +1,6 @@
 "use client";
 
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { BillingCartPanel } from "@/components/billing/billing-cart-panel";
 import type { ComponentProps } from "react";
 
@@ -15,13 +15,11 @@ export function CheckoutSheet({ open, onOpenChange, ...cartProps }: CheckoutShee
       <SheetContent
         side="bottom"
         showCloseButton={false}
-        className="flex h-[calc(100dvh-3.5rem)] max-h-[calc(100dvh-3.5rem)] flex-col gap-0 rounded-t-2xl border-t p-0 sm:max-w-none"
+        aria-describedby={undefined}
+        className="flex max-h-[96dvh] flex-col gap-0 rounded-t-xl border-t p-0 pb-[env(safe-area-inset-bottom)] data-[side=bottom]:h-[96dvh] sm:max-w-none"
       >
-        <BillingCartPanel
-          variant="sheet"
-          onClose={() => onOpenChange(false)}
-          {...cartProps}
-        />
+        <SheetTitle className="sr-only">Review bill</SheetTitle>
+        <BillingCartPanel variant="sheet" onClose={() => onOpenChange(false)} {...cartProps} />
       </SheetContent>
     </Sheet>
   );

@@ -3,41 +3,44 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { useAuth, type UserRole } from "@/components/auth/auth-provider";
-import { bottomNavItems } from "@/components/layout/navigation-config";
+import { APP_ROUTES } from "@/lib/routes";
+import { useAuth } from "@/components/auth/auth-provider";
+import { bottomNavItems } from "./navigation-config";
+import { useVisibleSidebarGroups } from "./use-visible-sidebar";
 
 export function BottomNav() {
   const pathname = usePathname();
-  const { user, impersonating } = useAuth();
-  const role = (user?.role ?? "staff") as UserRole;
-
-  if (role === "superadmin" && !impersonating) return null;
+  const { hasPermission } = useAuth();
+  const visible = useVisibleSidebarGroups().flatMap((group) => group.items.map((item) => item.path));
+  const links = bottomNavItems.filter(
+    ({ href }) => visible.includes(href) && (href !== APP_ROUTES.BILLING || hasPermission("billing", "create")),
+  );
+  if (links.length < 2) return null;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 lg:hidden">
-      <div className="mx-auto grid max-w-sm grid-cols-5 gap-1 rounded-2xl border border-border bg-card/95 p-1.5 shadow-lg backdrop-blur-md">
-        {bottomNavItems.map((item) => {
-          const isActive = pathname === item.href;
-          const canAccess = item.roles.includes(role);
-          const Icon = item.icon;
-          if (!canAccess) return null;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-[10px] font-medium transition",
-                isActive
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              {item.label}
-            </Link>
-          );
-        })}
-      </div>
+    <nav
+      aria-label="Daily tasks"
+      className="flex shrink-0 border-t bg-card px-1 pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden [@media(max-height:480px)]:hidden"
+    >
+      {links.map(({ href, label, icon: Icon }) => {
+        const active = pathname === href || (href !== APP_ROUTES.DASHBOARD && pathname.startsWith(href + "/"));
+        const bill = href === APP_ROUTES.BILLING;
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "my-1 flex min-h-13 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium hover:bg-muted active:bg-accent sm:text-xs",
+              active ? "font-semibold text-primary" : "text-muted-foreground",
+              bill && "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/90",
+            )}
+          >
+            <Icon className="size-5" aria-hidden />
+            {label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

@@ -1,32 +1,14 @@
 "use client";
+import { OptionGroup } from "@/components/ui/option-group";
+import { RecordHeader, RecordSummary } from "@/components/ui/record-header";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Plus,
-  Pencil,
-  Trash2,
-  FolderOpen,
-  RefreshCw,
-  FolderTree,
-  Layers,
-  Package,
-  Tag,
-  Sparkles,
-  ArrowUpDown,
-  Search,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Info,
-  Hash,
-} from "lucide-react";
+import { Plus, Pencil, Trash2, FolderOpen, Package, Sparkles, Check } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Modal } from "@/components/ui/modal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Select } from "@/components/ui/select";
@@ -93,7 +75,6 @@ function getContrastColor(hex: string): string {
 export default function CategoriesPage() {
   const { token, hasPermission } = useAuth();
   const qc = useQueryClient();
-  const timeoutRef = React.useRef<NodeJS.Timeout | null>(null);
 
   const canCreate = hasPermission("categories", "create");
   const canUpdate = hasPermission("categories", "update");
@@ -102,8 +83,6 @@ export default function CategoriesPage() {
   const [showModal, setShowModal] = React.useState(false);
   const [editId, setEditId] = React.useState<string | null>(null);
   const [deleteId, setDeleteId] = React.useState<string | null>(null);
-  const [isRefetching, setIsRefetching] = React.useState(false);
-  const [cooldownSeconds, setCooldownSeconds] = React.useState(0);
   const [activeTab, setActiveTab] = React.useState<"tree" | "all" | "subcategories">("tree");
   const [activeEmojiGroup, setActiveEmojiGroup] = React.useState<string>("Drinks");
 
@@ -122,7 +101,7 @@ export default function CategoriesPage() {
     sortOrder: "0",
   });
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["categories", query.page, query.limit, query.search],
     queryFn: () =>
       categoryService.getCategoriesWithMeta(token, {
@@ -136,36 +115,6 @@ export default function CategoriesPage() {
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
   });
-
-  React.useEffect(() => {
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, []);
-
-  const handleManualRefetch = async () => {
-    if (isRefetching || cooldownSeconds > 0) return;
-    setIsRefetching(true);
-    try {
-      await qc.invalidateQueries({ queryKey: ["categories"] });
-      await refetch();
-      toast.success("Categories synced with catalog");
-      setCooldownSeconds(5);
-      const interval = setInterval(() => {
-        setCooldownSeconds((prev) => {
-          if (prev <= 1) {
-            clearInterval(interval);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } catch {
-      toast.error("Failed to refresh categories");
-    } finally {
-      setIsRefetching(false);
-    }
-  };
 
   const saveMutation = useMutation({
     mutationFn: (body: unknown) => {
@@ -203,16 +152,12 @@ export default function CategoriesPage() {
 
   // Top level categories
   const topLevel = React.useMemo(() => {
-    return allCategories.filter(
-      (c) => !c.parentId || c.parentId === c._id || !allCategoryIds.has(c.parentId)
-    );
+    return allCategories.filter((c) => !c.parentId || c.parentId === c._id || !allCategoryIds.has(c.parentId));
   }, [allCategories, allCategoryIds]);
 
   // Subcategories
   const subcategories = React.useMemo(() => {
-    return allCategories.filter(
-      (c) => c.parentId && c.parentId !== c._id && allCategoryIds.has(c.parentId)
-    );
+    return allCategories.filter((c) => c.parentId && c.parentId !== c._id && allCategoryIds.has(c.parentId));
   }, [allCategories, allCategoryIds]);
 
   // Total products mapped across categories
@@ -288,133 +233,29 @@ export default function CategoriesPage() {
   }, [activeTab, topLevel, subcategories, allCategories]);
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Categories</h1>
-            <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-xs">
-              POS Structure
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Organize products into POS touch categories, custom colors, icons, and subcategory hierarchies.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleManualRefetch}
-            disabled={isRefetching || cooldownSeconds > 0}
-            className="h-10 px-3.5 text-xs font-semibold"
-          >
-            <RefreshCw
-              className={cn(
-                "h-3.5 w-3.5 mr-1.5",
-                isRefetching && "animate-spin text-primary"
-              )}
-            />
-            {cooldownSeconds > 0 ? `Wait ${cooldownSeconds}s` : "Sync Catalog"}
+    <div className="space-y-4">
+      <RecordHeader title="Categories" count={data ? pagination.total : undefined}>
+        {canCreate && (
+          <Button id="create-category-btn" onClick={() => openCreate("")}>
+            <Plus />
+            Add category
           </Button>
-
-          {canCreate && (
-            <Button
-              id="create-category-btn"
-              onClick={() => openCreate("")}
-              className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Add Category</span>
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* KPI Stat Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Total Categories
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {allCategories.length} Categories
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Active catalog classifications
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-500/20">
-              <Layers className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Top-Level Groups
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {topLevel.length} Departments
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Master POS register tabs
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
-              <FolderTree className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Subcategories
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {subcategories.length} Nested
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Granular sub-classifications
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20">
-              <Tag className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Mapped Products
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {totalProductsMapped} Products
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Assigned catalog inventory
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/20">
-              <Package className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Main Table Card */}
+        )}
+      </RecordHeader>
+      {!!allCategories.length && (
+        <RecordSummary
+          scope="On this page"
+          items={[
+            ["Categories", allCategories.length],
+            ["Main categories", topLevel.length],
+            ["Subcategories", subcategories.length],
+            ["Assigned products", totalProductsMapped],
+          ]}
+        />
+      )}
       <DataTable
         isLoading={isLoading}
+        error={isError}
         data={displayedCategories}
         keyExtractor={(c) => c._id}
         totalItems={pagination.total}
@@ -424,44 +265,28 @@ export default function CategoriesPage() {
         onLimitChange={(l) => setQuery({ limit: l, page: 1 })}
         searchQuery={query.search}
         onSearchChange={(s) => setQuery({ search: s, page: 1 })}
-        onRefetch={handleManualRefetch}
+        onRefetch={() => refetch()}
         emptyStateIcon={<FolderOpen className="h-12 w-12 text-muted/30" />}
         emptyStateText="No categories found matching your criteria. Click 'Add Category' to create one."
         expandable={activeTab === "tree"}
+        hasActiveFilters={activeTab !== "tree"}
+        onClearFilters={() => setActiveTab("tree")}
         filters={
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
-            <Tabs
-              value={activeTab}
-              onValueChange={(v) => setActiveTab(v as "tree" | "all" | "subcategories")}
-              className="w-auto shrink-0"
-            >
-              <TabsList className="h-9 bg-muted/60 p-0.5 border border-border/40 shrink-0">
-                <TabsTrigger
-                  value="tree"
-                  className="h-full text-xs px-3.5 font-semibold whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-                >
-                  Tree View ({topLevel.length})
-                </TabsTrigger>
-                <TabsTrigger
-                  value="all"
-                  className="h-full text-xs px-3.5 font-semibold whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-                >
-                  All Categories ({allCategories.length})
-                </TabsTrigger>
-                <TabsTrigger
-                  value="subcategories"
-                  className="h-full text-xs px-3.5 font-semibold whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-                >
-                  Subcategories ({subcategories.length})
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </div>
+          <OptionGroup
+            label="Category view"
+            value={activeTab}
+            onChange={(v) => setActiveTab(v as typeof activeTab)}
+            options={[
+              ["tree", "Group by parent"],
+              ["all", "All"],
+              ["subcategories", "Subcategories"],
+            ]}
+          />
         }
         columns={[
           {
             key: "category",
-            header: "Category & Visual Token",
+            header: "Category",
             render: (cat: Category) => (
               <div className="flex items-center gap-3">
                 <div
@@ -476,17 +301,13 @@ export default function CategoriesPage() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-foreground text-sm truncate">
-                      {cat.name}
-                    </span>
+                    <span className="font-semibold text-foreground text-sm truncate">{cat.name}</span>
                     <span className="inline-flex items-center text-[11px] font-mono font-medium text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded">
                       #{cat.slug}
                     </span>
                   </div>
                   {cat.description && (
-                    <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                      {cat.description}
-                    </p>
+                    <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{cat.description}</p>
                   )}
                 </div>
               </div>
@@ -494,14 +315,17 @@ export default function CategoriesPage() {
           },
           {
             key: "hierarchy",
-            header: "Hierarchy Level",
+            header: "Level",
             render: (cat: Category) => {
               const isSub = Boolean(cat.parentId && cat.parentId !== cat._id && allCategoryIds.has(cat.parentId));
               if (isSub) {
                 const parent = categoryMap.get(cat.parentId!);
                 return (
                   <div className="flex flex-col gap-1">
-                    <Badge variant="outline" className="w-fit text-[11px] bg-primary/5 text-primary border-primary/20">
+                    <Badge
+                      variant="outline"
+                      className="w-fit text-[11px] bg-primary/5 text-primary border-primary/20"
+                    >
                       Subcategory
                     </Badge>
                     <span className="text-xs text-muted-foreground">
@@ -514,7 +338,10 @@ export default function CategoriesPage() {
               const children = allCategories.filter((c) => c.parentId === cat._id && c._id !== cat._id);
               return (
                 <div className="flex flex-col gap-1">
-                  <Badge variant="outline" className="w-fit text-[11px] bg-muted/60 text-foreground border-border/80">
+                  <Badge
+                    variant="outline"
+                    className="w-fit text-[11px] bg-muted/60 text-foreground border-border/80"
+                  >
                     Master Department
                   </Badge>
                   <span className="text-xs text-muted-foreground">
@@ -526,7 +353,7 @@ export default function CategoriesPage() {
           },
           {
             key: "catalog",
-            header: "Catalog Items",
+            header: "Products",
             render: (cat: Category) => (
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-muted/50 text-foreground border border-border/60">
                 <Package className="h-3.5 w-3.5 text-muted-foreground" />
@@ -536,7 +363,7 @@ export default function CategoriesPage() {
           },
           {
             key: "pos_preview",
-            header: "POS Register Preview",
+            header: "Billing preview",
             render: (cat: Category) => (
               <div
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold shadow-2xs"
@@ -553,7 +380,7 @@ export default function CategoriesPage() {
           },
           {
             key: "sort_order",
-            header: "POS Priority",
+            header: "Display order",
             render: (cat: Category) => (
               <span className="text-xs font-mono text-muted-foreground bg-muted/60 px-2 py-0.5 rounded border border-border/50">
                 Priority #{cat.sortOrder ?? 0}
@@ -562,63 +389,62 @@ export default function CategoriesPage() {
           },
           ...(canCreate || canUpdate || canDelete
             ? [
-                {
-                  key: "actions",
-                  header: "",
-                  className: "text-right",
-                  render: (cat: Category) => {
-                    const isTop =
-                      !cat.parentId || cat.parentId === cat._id || !allCategoryIds.has(cat.parentId);
-                    return (
-                      <div className="flex items-center gap-1.5 justify-end">
-                        {isTop && canCreate && (
-                          <Button
-                            variant="soft"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openCreate(cat._id);
-                            }}
-                            id={`add-sub-${cat._id}`}
-                            className="h-9 px-2.5 text-xs font-medium gap-1"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                            <span>Sub</span>
-                          </Button>
-                        )}
-                        {canUpdate && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEdit(cat);
-                            }}
-                            id={`edit-cat-${cat._id}`}
-                            className="h-9 px-2.5 text-xs font-medium gap-1"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                        {canDelete && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-9 px-2.5 text-xs font-medium text-destructive/80 hover:text-destructive hover:bg-destructive/10"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteId(cat._id);
-                            }}
-                            id={`delete-cat-${cat._id}`}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        )}
-                      </div>
-                    );
-                  },
+              {
+                key: "actions",
+                header: "",
+                className: "text-right",
+                render: (cat: Category) => {
+                  const isTop = !cat.parentId || cat.parentId === cat._id || !allCategoryIds.has(cat.parentId);
+                  return (
+                    <div className="flex items-center gap-1.5 justify-end">
+                      {isTop && canCreate && (
+                        <Button
+                          variant="soft"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openCreate(cat._id);
+                          }}
+                          id={`add-sub-${cat._id}`}
+                          className="h-9 px-2.5 text-xs font-medium gap-1"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>Sub</span>
+                        </Button>
+                      )}
+                      {canUpdate && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEdit(cat);
+                          }}
+                          id={`edit-cat-${cat._id}`}
+                          className="h-9 px-2.5 text-xs font-medium gap-1"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {canDelete && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-9 px-2.5 text-xs font-medium text-destructive/80 hover:text-destructive hover:bg-destructive/10"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteId(cat._id);
+                          }}
+                          id={`delete-cat-${cat._id}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  );
                 },
-              ]
+              },
+            ]
             : []),
         ]}
         renderSubComponent={(cat: Category) => {
@@ -670,17 +496,13 @@ export default function CategoriesPage() {
                         <span className="text-xl">{sub.icon}</span>
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-medium text-sm text-foreground truncate">
-                              {sub.name}
-                            </span>
+                            <span className="font-medium text-sm text-foreground truncate">{sub.name}</span>
                             <span className="text-[11px] font-mono text-muted-foreground bg-muted px-1.5 py-0.2 rounded">
                               #{sub.slug}
                             </span>
                           </div>
                           {sub.description && (
-                            <p className="text-xs text-muted-foreground truncate">
-                              {sub.description}
-                            </p>
+                            <p className="text-xs text-muted-foreground truncate">{sub.description}</p>
                           )}
                         </div>
                       </div>
@@ -733,7 +555,7 @@ export default function CategoriesPage() {
         onClose={() => setShowModal(false)}
         title={editId ? "Edit Category" : "Create Category"}
         description="Configure visual attributes, parent hierarchy, and POS register layout."
-        size="lg"
+        size="xl"
       >
         <form
           className="space-y-4"
@@ -824,9 +646,7 @@ export default function CategoriesPage() {
                 placeholder="0"
                 className="h-10 text-sm font-mono"
               />
-              <span className="text-[11px] text-muted-foreground mt-1 block">
-                0 = Highest priority on POS bar
-              </span>
+              <span className="text-[11px] text-muted-foreground mt-1 block">0 = Highest priority on POS bar</span>
             </div>
 
             <div className="sm:col-span-2">
@@ -860,7 +680,7 @@ export default function CategoriesPage() {
                     "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition border",
                     activeEmojiGroup === cat.label
                       ? "bg-primary/10 border-primary text-primary font-semibold"
-                      : "bg-muted/40 border-border/60 text-muted-foreground hover:bg-muted"
+                      : "bg-muted/40 border-border/60 text-muted-foreground hover:bg-muted",
                   )}
                 >
                   <span>{cat.icon}</span>
@@ -880,7 +700,7 @@ export default function CategoriesPage() {
                     "flex h-10 w-10 items-center justify-center rounded-xl text-xl transition border",
                     form.icon === emoji
                       ? "border-primary bg-primary/20 scale-105 shadow-2xs"
-                      : "border-border/60 hover:border-primary/50 hover:bg-muted/50"
+                      : "border-border/60 hover:border-primary/50 hover:bg-muted/50",
                   )}
                 >
                   {emoji}
@@ -918,7 +738,7 @@ export default function CategoriesPage() {
                     "h-8 w-8 rounded-xl transition-transform flex items-center justify-center border border-white/20",
                     form.color.toLowerCase() === c.hex.toLowerCase()
                       ? "ring-2 ring-offset-2 ring-primary scale-110 shadow-xs"
-                      : "hover:scale-105"
+                      : "hover:scale-105",
                   )}
                   style={{ backgroundColor: c.hex }}
                 >
@@ -935,9 +755,7 @@ export default function CategoriesPage() {
               <div className="flex items-center gap-2 flex-1 min-w-0">
                 <input
                   type="color"
-                  value={
-                    form.color.startsWith("#") && form.color.length === 7 ? form.color : "#6366f1"
-                  }
+                  value={form.color.startsWith("#") && form.color.length === 7 ? form.color : "#6366f1"}
                   onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))}
                   className="h-8 w-9 rounded-lg cursor-pointer border border-border bg-transparent p-0.5 shrink-0"
                 />

@@ -21,7 +21,7 @@ type Props = {
 function PaymentMethod() {
   return (
     <Field label="Payment method">
-      <OrderSelect name="paymentMethod">
+      <OrderSelect name="paymentMethod" aria-label="Payment method" defaultValue="cash">
         <option value="cash">Cash</option>
         <option value="upi">UPI</option>
         <option value="bank_transfer">Bank transfer</option>

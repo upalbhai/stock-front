@@ -1,27 +1,12 @@
 "use client";
+import { RecordHeader } from "@/components/ui/record-header";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Plus,
-  Pencil,
-  Trash2,
-  Shield,
-  Lock,
-  CheckCircle2,
-  Users,
-  Settings,
-  Sparkles,
-  Layers,
-  KeyRound,
-  ChevronDown,
-  Check,
-  X,
-} from "lucide-react";
+import { Plus, Pencil, Trash2, Shield, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DataTable } from "@/components/ui/data-table";
@@ -49,9 +34,17 @@ const MODULE_GROUPS: ModuleGroup[] = [
     groupName: "Sales & POS Operations",
     icon: "🛒",
     modules: [
-      { key: "billing", label: "Billing & Register", actions: ["create", "read", "update", "refund", "void", "print"] },
+      {
+        key: "billing",
+        label: "Billing & Register",
+        actions: ["create", "read", "update", "refund", "void", "print"],
+      },
       { key: "invoices", label: "GST Tax Invoices", actions: ["create", "read", "print", "export"] },
-      { key: "customers", label: "Customer Khata Accounts", actions: ["create", "read", "update", "delete", "collect"] },
+      {
+        key: "customers",
+        label: "Customer Khata Accounts",
+        actions: ["create", "read", "update", "delete", "collect"],
+      },
     ],
   },
   {
@@ -64,7 +57,11 @@ const MODULE_GROUPS: ModuleGroup[] = [
       { key: "inventory", label: "Stock Adjustments", actions: ["create", "read", "update"] },
       { key: "stock_transfers", label: "Inter-Outlet Transfers", actions: ["create", "read", "approve", "void"] },
       { key: "dealers", label: "Dealers & Payables", actions: ["create", "read", "update", "delete", "collect"] },
-      { key: "purchase_orders", label: "Purchase Orders", actions: ["create", "read", "update", "receive", "print", "void"] },
+      {
+        key: "purchase_orders",
+        label: "Purchase Orders",
+        actions: ["create", "read", "update", "receive", "print", "void"],
+      },
     ],
   },
   {
@@ -125,7 +122,7 @@ export default function RolesPage() {
   const [deleteId, setDeleteId] = React.useState<string | null>(null);
   const [form, setForm] = React.useState(emptyForm);
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["roles"],
     queryFn: () => roleService.getRoles(token),
     enabled: Boolean(token) && canReadRoles,
@@ -133,9 +130,7 @@ export default function RolesPage() {
 
   const saveMutation = useMutation({
     mutationFn: (body: unknown) =>
-      editId
-        ? roleService.updateRole(editId, body, token)
-        : roleService.createRole(body, token),
+      editId ? roleService.updateRole(editId, body, token) : roleService.createRole(body, token),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["roles"] });
       setShowModal(false);
@@ -223,111 +218,22 @@ export default function RolesPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Roles & Permissions
-            </h1>
-            <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-xs">
-              Access Control
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Configure role-based access control (RBAC), module permissions, and staff operational boundaries.
-          </p>
-        </div>
-
+    <div className="space-y-4">
+      <RecordHeader title="Roles" count={data && roles.length}>
         {canCreateRole && (
-          <Button
-            id="create-role-btn"
-            onClick={openCreate}
-            className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Create Custom Role</span>
+          <Button id="create-role-btn" onClick={openCreate}>
+            <Plus />
+            Add role
           </Button>
         )}
-      </div>
-
-      {/* Overview KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Total Roles
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {roles.length} Defined
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Active access profiles</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
-              <Shield className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                System Roles
-              </p>
-              <p className="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 tracking-tight mt-1 truncate">
-                {systemRoles.length} Protected
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Core POS system templates</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-500/20">
-              <Lock className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Custom Roles
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {customRoles.length} Created
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Custom staff permission sets</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-500/20">
-              <Users className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Security Modules
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                18 Modules
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Granular action permissions</p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-muted/60 text-muted-foreground flex items-center justify-center shrink-0 border border-border/60">
-              <KeyRound className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Roles Directory Table */}
+      </RecordHeader>
+      <p className="text-sm text-muted-foreground">
+        {systemRoles.length} system roles and {customRoles.length} custom roles. Expand a role to see its
+        permissions.
+      </p>
       <DataTable
-        title="Role Profiles & Permissions"
-        description="Click any role row to inspect its active module permissions and authorized action privileges."
         isLoading={isLoading}
+        error={isError}
         data={roles}
         keyExtractor={(role) => role._id}
         onRefetch={() => refetch()}
@@ -345,7 +251,7 @@ export default function RolesPage() {
                     "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-bold text-sm border shadow-2xs",
                     role.isSystem
                       ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20"
-                      : "bg-primary/10 text-primary border-primary/20"
+                      : "bg-primary/10 text-primary border-primary/20",
                   )}
                 >
                   <Shield className="h-5 w-5" />
@@ -354,11 +260,17 @@ export default function RolesPage() {
                   <div className="flex items-center gap-2">
                     <p className="font-semibold text-sm text-foreground">{role.name}</p>
                     {role.isSystem ? (
-                      <Badge variant="outline" className="text-[10px] font-semibold text-indigo-600 border-indigo-500/30 bg-indigo-500/5">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-semibold text-indigo-600 border-indigo-500/30 bg-indigo-500/5"
+                      >
                         System Protected
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="text-[10px] font-semibold text-emerald-600 border-emerald-500/30 bg-emerald-500/5">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-semibold text-emerald-600 border-emerald-500/30 bg-emerald-500/5"
+                      >
                         Custom
                       </Badge>
                     )}
@@ -560,7 +472,7 @@ export default function RolesPage() {
                           "p-3 rounded-xl border transition-all",
                           activeActions.length > 0
                             ? "border-primary/30 bg-primary/5"
-                            : "border-border/60 bg-card hover:border-border"
+                            : "border-border/60 bg-card hover:border-border",
                         )}
                       >
                         <div className="flex items-center justify-between pb-1.5 border-b border-border/40">
@@ -589,7 +501,7 @@ export default function RolesPage() {
                                   "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-lg border transition-all cursor-pointer",
                                   checked
                                     ? "bg-primary text-white border-primary shadow-2xs"
-                                    : "bg-muted/60 text-muted-foreground border-border/50 hover:text-foreground"
+                                    : "bg-muted/60 text-muted-foreground border-border/50 hover:text-foreground",
                                 )}
                               >
                                 {checked && <Check className="h-3 w-3" />}

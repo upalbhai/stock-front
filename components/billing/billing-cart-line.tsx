@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { toast } from "react-hot-toast";
-import { Plus, Minus, Trash2, Edit2, AlertCircle } from "lucide-react";
+import { Plus, Minus, Trash2, Edit2 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { LineItem } from "@/store/billingSlice";
 
 type BillingCartLineProps = {
+  currency:string;
   item: LineItem;
   isWholesale: boolean;
   isEditing: boolean;
@@ -21,6 +22,7 @@ type BillingCartLineProps = {
 };
 
 export function BillingCartLine({
+  currency,
   item,
   isWholesale,
   isEditing,
@@ -91,7 +93,7 @@ export function BillingCartLine({
                 title={isWholesale ? "Click to edit unit price" : undefined}
               >
                 <span>
-                  {formatCurrency(item.price)}/{item.soldUnit ?? item.unit}
+                  {formatCurrency(item.price,currency)}/{item.soldUnit ?? item.unit}
                 </span>
                 {item.priceOverride && (
                   <span className="rounded bg-amber-500/10 px-1 text-[9px] font-bold text-amber-600">
@@ -108,7 +110,7 @@ export function BillingCartLine({
         <button
           type="button"
           onClick={onRemove}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer shrink-0"
+          className="grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:size-9"
           title="Remove item"
           aria-label="Remove item"
         >
@@ -117,13 +119,13 @@ export function BillingCartLine({
       </div>
 
       {/* Bottom Row: Quantity Stepper & Line Total */}
-      <div className="flex items-center justify-between border-t border-border/40 pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border/40 pt-2">
         {/* Quantity Controls */}
         <div className="flex items-center gap-1 rounded-lg border border-border/60 bg-muted/30 p-0.5">
           <button
             type="button"
             onClick={() => onUpdateQty(item.qty - 1)}
-            className="flex h-7 w-7 items-center justify-center rounded-md bg-card hover:bg-muted active:scale-95 text-foreground transition-all cursor-pointer shadow-2xs"
+            className="grid size-11 place-items-center rounded-lg bg-card hover:bg-muted sm:size-9"
             aria-label="Decrease quantity"
           >
             <Minus className="h-3 w-3" />
@@ -169,7 +171,7 @@ export function BillingCartLine({
               }
             }}
             className={cn(
-              "flex h-7 w-7 items-center justify-center rounded-md bg-card text-foreground transition-all shadow-2xs",
+              "grid size-11 place-items-center rounded-lg bg-card sm:size-9",
               isMaxStockReached
                 ? "opacity-40 cursor-not-allowed"
                 : "hover:bg-muted active:scale-95 cursor-pointer"
@@ -183,7 +185,7 @@ export function BillingCartLine({
         {/* Line Total */}
         <div className="text-right">
           <span className="font-mono text-sm font-black tracking-tight text-foreground">
-            {formatCurrency(lineTotal)}
+            {formatCurrency(lineTotal,currency)}
           </span>
         </div>
       </div>

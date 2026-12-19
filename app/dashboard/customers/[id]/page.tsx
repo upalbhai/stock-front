@@ -1,4 +1,6 @@
 "use client";
+import { RecordHeader, RecordSummary } from "@/components/ui/record-header";
+import { DatePeriod } from "@/components/ui/date-period";
 
 import * as React from "react";
 import Link from "next/link";
@@ -7,17 +9,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   IndianRupee,
-  Phone,
-  Building2,
   FileText,
-  CreditCard,
-  Plus,
   Receipt,
-  Calendar,
-  CheckCircle2,
   AlertCircle,
-  MapPin,
-  Clock,
   Sparkles,
   Pencil,
   Trash2,
@@ -26,7 +20,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { DataTable } from "@/components/ui/data-table";
@@ -34,13 +27,11 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { useFeature } from "@/hooks/useFeature";
 import { customerService } from "@/services/customer.service";
 import { formatCurrency, formatDateTime } from "@/lib/format";
-import type { Customer, CustomerTransaction } from "@/lib/types";
+import type { CustomerTransaction } from "@/lib/types";
 import { toast } from "react-hot-toast";
 import { getErrorMessage } from "@/lib/error";
 import { APP_ROUTES } from "@/lib/routes";
 import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
-import { JollyDateRangePicker } from "@/components/ui/jolly-date-picker";
-import { parseDate } from "@internationalized/date";
 import { cn } from "@/lib/utils";
 
 const TX_CONFIG: Record<
@@ -171,235 +162,97 @@ export default function CustomerDetailPage() {
           <ArrowLeft className="h-4 w-4" /> Back to Customers
         </Link>
         <h2 className="text-lg font-bold text-foreground">Customer Not Found</h2>
-        <p className="text-xs text-muted-foreground">The requested customer record does not exist or has been removed.</p>
+        <p className="text-xs text-muted-foreground">
+          The requested customer record does not exist or has been removed.
+        </p>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      {/* Navigation Breadcrumb */}
-      <div>
-        <Link
-          href={APP_ROUTES.CUSTOMERS}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors mb-3"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>Back to Customers Directory</span>
-        </Link>
-      </div>
-
-      {/* Customer Header Identity Card */}
-      <Card className="border border-border/70 bg-card shadow-2xs">
-        <CardContent className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary font-bold text-xl tracking-wide border border-primary/20 shadow-2xs">
-              {getCustomerInitials(customer.name)}
-            </div>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl font-black tracking-tight text-foreground">{customer.name}</h1>
-                <Badge
-                  variant={customer.outstandingBalance > 0 ? "warning" : "soft"}
-                  className="text-xs font-semibold px-2.5 py-0.5"
-                >
-                  {customer.outstandingBalance > 0 ? "Khata Active" : "Balance Settled"}
-                </Badge>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-0.5">
-                {customer.phone && (
-                  <span className="font-mono flex items-center gap-1">
-                    <Phone className="h-3.5 w-3.5" />
-                    {customer.phone}
-                  </span>
-                )}
-                {customer.gstin && (
-                  <span className="font-mono bg-muted/60 px-2 py-0.5 rounded border border-border/50">
-                    GSTIN: {customer.gstin}
-                  </span>
-                )}
-                {customer.address && (
-                  <span className="flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5" />
-                    {customer.address}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <JollyDateRangePicker
-              label="Filter Ledger"
-              value={
-                query.from && query.to
-                  ? {
-                    start: parseDate(query.from.split("T")[0]),
-                    end: parseDate(query.to.split("T")[0]),
-                  }
-                  : null
-              }
-              onChange={(val) => {
-                if (val) {
-                  setQuery({
-                    from: val.start.toString() + "T00:00:00.000Z",
-                    to: val.end.toString() + "T23:59:59.999Z",
-                    page: 1,
-                  });
-                } else {
-                  setQuery({ from: "", to: "", page: 1 });
-                }
+      <Link href={APP_ROUTES.CUSTOMERS} className="inline-flex min-h-11 items-center gap-2 text-sm text-primary">
+        <ArrowLeft className="size-4" />
+        Customers
+      </Link>
+      <div className="space-y-2">
+        <RecordHeader title={customer.name}>
+          {canCollect && customer.outstandingBalance > 0 && (
+            <Button
+              onClick={() => {
+                setPayForm({
+                  amount: String(customer.outstandingBalance),
+                  method: "cash",
+                  note: "",
+                });
+                setShowPay(true);
               }}
-            />
-
-            {canCollect && customer.outstandingBalance > 0 && (
-              <Button
-                onClick={() => {
-                  setPayForm({
-                    amount: String(customer.outstandingBalance),
-                    method: "cash",
-                    note: "",
-                  });
-                  setShowPay(true);
-                }}
-                className="h-10 px-4 text-xs font-bold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer"
-              >
-                <IndianRupee className="h-4 w-4" />
-                <span>Receive Payment</span>
-              </Button>
-            )}
-
-            {canUpdate && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setEditForm({
-                    name: customer.name,
-                    phone: customer.phone || "",
-                    gstin: customer.gstin || "",
-                    address: customer.address || "",
-                    creditLimit: customer.creditLimit ? String(customer.creditLimit) : "",
-                    defaultTaxMode: customer.defaultTaxMode || "exclusive",
-                  });
-                  setShowEdit(true);
-                }}
-                className="h-10 px-3.5 text-xs font-semibold gap-1.5 cursor-pointer"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-                <span>Edit Profile</span>
-              </Button>
-            )}
-
-            {canDelete && (
-              <Button
-                variant="outline"
-                onClick={() => setShowDelete(true)}
-                className="h-10 px-3 text-xs font-semibold gap-1.5 text-muted-foreground hover:text-destructive hover:border-destructive/30 cursor-pointer"
-                title="Delete Customer Account"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Delete</span>
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* KPI Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Outstanding Balance
-              </p>
-              <p
-                className={cn(
-                  "text-xl font-extrabold tracking-tight mt-1 truncate",
-                  customer.outstandingBalance > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600"
-                )}
-              >
-                {formatCurrency(customer.outstandingBalance, currency)}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {customer.outstandingBalance > 0 ? "Payment collection pending" : "All dues settled"}
-              </p>
-            </div>
-            <div
-              className={cn(
-                "h-10 w-10 rounded-xl flex items-center justify-center shrink-0 border",
-                customer.outstandingBalance > 0
-                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                  : "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-              )}
             >
-              <IndianRupee className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+              <IndianRupee className="h-4 w-4" />
+              <span>Collect payment</span>
+            </Button>
+          )}
 
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Credit Limit
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {customer.creditLimit ? formatCurrency(customer.creditLimit, currency) : "No Limit"}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {availableCredit !== null
-                  ? `${formatCurrency(availableCredit, currency)} available`
-                  : "Unlimited khata ceiling"}
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-500/20">
-              <CreditCard className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+          {canUpdate && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setEditForm({
+                  name: customer.name,
+                  phone: customer.phone || "",
+                  gstin: customer.gstin || "",
+                  address: customer.address || "",
+                  creditLimit: customer.creditLimit ? String(customer.creditLimit) : "",
+                  defaultTaxMode: customer.defaultTaxMode || "exclusive",
+                });
+                setShowEdit(true);
+              }}
+              className="h-10 px-3.5 text-xs font-semibold gap-1.5 cursor-pointer"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              <span>Edit Profile</span>
+            </Button>
+          )}
 
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Ledger Entries
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {data?.total ?? transactions.length} Transactions
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                In this account history
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/20">
-              <Receipt className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Default GST Mode
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {customer.defaultTaxMode === "inclusive" ? "GST Included" : "GST Extra"}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Applied on cashier checkout
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-muted/60 text-muted-foreground flex items-center justify-center shrink-0 border border-border/60">
-              <Building2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+          {canDelete && (
+            <Button
+              variant="outline"
+              onClick={() => setShowDelete(true)}
+              className="h-10 px-3 text-xs font-semibold gap-1.5 text-muted-foreground hover:text-destructive hover:border-destructive/30 cursor-pointer"
+              title="Delete Customer Account"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Delete</span>
+            </Button>
+          )}
+        </RecordHeader>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          {customer.phone && (
+            <a className="text-primary hover:underline" href={"tel:" + customer.phone}>
+              {customer.phone}
+            </a>
+          )}
+          {customer.gstin && <span>GSTIN {customer.gstin}</span>}
+          {customer.address && <span>{customer.address}</span>}
+        </div>
       </div>
-
-      {/* Ledger Table */}
+      <RecordSummary
+        items={[
+          ["Khata balance", formatCurrency(customer.outstandingBalance, currency)],
+          ["Credit limit", customer.creditLimit ? formatCurrency(customer.creditLimit, currency) : "No limit"],
+          ["Credit available", availableCredit !== null ? formatCurrency(availableCredit, currency) : "No limit"],
+          ["GST", customer.defaultTaxMode === "inclusive" ? "Included" : "Extra"],
+        ]}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">Transactions</h2>
+        <DatePeriod
+          label="Transaction dates"
+          from={query.from}
+          to={query.to}
+          onChange={(from, to) => setQuery({ from, to, page: 1 })}
+        />
+      </div>
       <DataTable
         isLoading={isLoading}
         data={transactions}
@@ -417,15 +270,14 @@ export default function CustomerDetailPage() {
             header: "Date & Time",
             render: (t) => (
               <div className="text-xs">
-                <span className="font-semibold text-foreground block">
-                  {formatDateTime(t.createdAt)}
-                </span>
+                <span className="font-semibold text-foreground block">{formatDateTime(t.createdAt)}</span>
               </div>
             ),
           },
           {
             key: "type",
-            header: "Transaction Type",
+            header: "Type",
+            mobile: "details",
             render: (t) => {
               const cfg = TX_CONFIG[t.type] || {
                 label: t.type,
@@ -434,10 +286,7 @@ export default function CustomerDetailPage() {
               };
               const Icon = cfg.icon;
               return (
-                <Badge
-                  variant={cfg.variant}
-                  className="gap-1 text-[11px] font-semibold px-2 py-0.5 capitalize"
-                >
+                <Badge variant={cfg.variant} className="gap-1 text-[11px] font-semibold px-2 py-0.5 capitalize">
                   <Icon className="h-3 w-3" />
                   <span>{cfg.label}</span>
                 </Badge>
@@ -446,13 +295,12 @@ export default function CustomerDetailPage() {
           },
           {
             key: "order",
-            header: "Bill Ref",
+            header: "Bill number",
+            mobile: "details",
             render: (t) => {
               const order = typeof t.orderId === "object" ? t.orderId : null;
               return order ? (
-                <span className="font-mono text-xs font-bold text-primary">
-                  {order.orderNumber}
-                </span>
+                <span className="font-mono text-xs font-bold text-primary">{order.orderNumber}</span>
               ) : (
                 <span className="text-xs text-muted-foreground font-mono">None</span>
               );
@@ -460,12 +308,13 @@ export default function CustomerDetailPage() {
           },
           {
             key: "debit",
-            header: "Debit (+Bill)",
+            header: "Billed",
+            mobile: "summary",
             render: (t) => (
               <span
                 className={cn(
                   "font-mono text-xs",
-                  t.debit > 0 ? "font-bold text-amber-600 dark:text-amber-400" : "text-muted-foreground"
+                  t.debit > 0 ? "font-bold text-amber-600 dark:text-amber-400" : "text-muted-foreground",
                 )}
               >
                 {t.debit > 0 ? `+${formatCurrency(t.debit, currency)}` : "None"}
@@ -474,12 +323,13 @@ export default function CustomerDetailPage() {
           },
           {
             key: "credit",
-            header: "Credit (-Paid)",
+            header: "Paid",
+            mobile: "summary",
             render: (t) => (
               <span
                 className={cn(
                   "font-mono text-xs",
-                  t.credit > 0 ? "font-bold text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+                  t.credit > 0 ? "font-bold text-emerald-600 dark:text-emerald-400" : "text-muted-foreground",
                 )}
               >
                 {t.credit > 0 ? `-${formatCurrency(t.credit, currency)}` : "None"}
@@ -488,7 +338,8 @@ export default function CustomerDetailPage() {
           },
           {
             key: "balance",
-            header: "Running Balance",
+            header: "Balance",
+            mobile: "summary",
             render: (t) => (
               <span className="font-mono text-xs font-black text-foreground">
                 {formatCurrency(t.balanceAfter, currency)}
@@ -730,7 +581,9 @@ export default function CustomerDetailPage() {
               </label>
               <Select
                 value={editForm.defaultTaxMode}
-                onValueChange={(v) => setEditForm((f) => ({ ...f, defaultTaxMode: v as "exclusive" | "inclusive" }))}
+                onValueChange={(v) =>
+                  setEditForm((f) => ({ ...f, defaultTaxMode: v as "exclusive" | "inclusive" }))
+                }
                 options={[
                   { value: "exclusive", label: "GST Extra (Exclusive)" },
                   { value: "inclusive", label: "GST Included (Inclusive)" },
@@ -771,13 +624,16 @@ export default function CustomerDetailPage() {
           <div className="p-4 rounded-xl border border-border/70 bg-muted/40 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-foreground">{customer.name}</span>
-              {customer.phone && (
-                <span className="text-xs text-muted-foreground font-mono">{customer.phone}</span>
-              )}
+              {customer.phone && <span className="text-xs text-muted-foreground font-mono">{customer.phone}</span>}
             </div>
             <div className="flex items-center justify-between pt-1 border-t border-border/40 text-xs">
               <span className="text-muted-foreground">Outstanding Balance:</span>
-              <span className={cn("font-bold font-mono", (customer.outstandingBalance ?? 0) > 0 ? "text-amber-600" : "text-emerald-600")}>
+              <span
+                className={cn(
+                  "font-bold font-mono",
+                  (customer.outstandingBalance ?? 0) > 0 ? "text-amber-600" : "text-emerald-600",
+                )}
+              >
                 {formatCurrency(customer.outstandingBalance ?? 0, currency)}
               </span>
             </div>
@@ -788,12 +644,14 @@ export default function CustomerDetailPage() {
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
               <p>
                 This customer has an outstanding balance of{" "}
-                <strong>{formatCurrency(customer.outstandingBalance, currency)}</strong>. You must settle or clear all khata dues before deleting this customer account.
+                <strong>{formatCurrency(customer.outstandingBalance, currency)}</strong>. You must settle or clear
+                all khata dues before deleting this customer account.
               </p>
             </div>
           ) : (
             <p className="text-xs text-muted-foreground">
-              Historical invoices, bills, and ledger records created for this customer will be preserved for accounting and audit compliance.
+              Historical invoices, bills, and ledger records created for this customer will be preserved for
+              accounting and audit compliance.
             </p>
           )}
 

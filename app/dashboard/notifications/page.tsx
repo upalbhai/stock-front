@@ -1,24 +1,12 @@
 "use client";
+import { OptionGroup } from "@/components/ui/option-group";
+import { RecordHeader } from "@/components/ui/record-header";
 
 import React, { useState } from "react";
 import { useNotifications } from "@/hooks/useNotifications";
-import {
-  Bell,
-  CheckCheck,
-  Loader2,
-  Package,
-  ShoppingCart,
-  AlertTriangle,
-  Info,
-  Clock,
-  ArrowRight,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { Bell, Loader2, Package, ShoppingCart, Clock, ArrowRight, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent } from "@/components/ui/card";
 import { formatDistanceToNow } from "date-fns";
 import Link from "next/link";
 import { RoleGate } from "@/components/auth/role-gate";
@@ -74,156 +62,28 @@ export default function NotificationsPage() {
   return (
     <RoleGate allowed={["owner", "manager", "staff"]}>
       <div className="space-y-6 max-w-5xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-5">
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">Notifications</h1>
-              {unreadItems.length > 0 && (
-                <Badge variant="warning" className="text-xs font-bold px-2 py-0.5">
-                  {unreadItems.length} New
-                </Badge>
-              )}
-            </div>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Review real-time system alerts, inventory threshold notifications, and order updates.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => markAllAsRead()}
-              disabled={isMarkingAllRead || unreadItems.length === 0}
-              className="h-10 px-4 text-xs font-semibold gap-1.5 cursor-pointer"
-            >
-              {isMarkingAllRead ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <CheckCheck className="h-4 w-4" />
-              )}
-              <span>Mark All as Read</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* KPI Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-          <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Unread Alerts
-                </p>
-                <p className={cn("text-xl font-extrabold tracking-tight mt-1 truncate", unreadItems.length > 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground")}>
-                  {unreadItems.length} Unread
-                </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Action recommended
-                </p>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20">
-                <Bell className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Total Received
-                </p>
-                <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                  {rawItems.length} Notices
-                </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  In your recent feed
-                </p>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-500/20">
-                <CheckCheck className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Stock Alerts
-                </p>
-                <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                  Inventory
-                </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Threshold warnings
-                </p>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/20">
-                <Package className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-            <CardContent className="p-4 flex items-center justify-between">
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Stream Status
-                </p>
-                <p className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight mt-1 truncate">
-                  Live Sync
-                </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Websocket connected
-                </p>
-              </div>
-              <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
-                <Sparkles className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Notification Stream Card */}
-        <Card className="border border-border/70 bg-card shadow-2xs">
-          <CardHeader className="border-b border-border/40 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base font-bold text-foreground">Activity Stream</CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Recent notifications and operational updates.
-              </CardDescription>
-            </div>
-
-            <Tabs
+        <RecordHeader title="Notifications">
+          <Button
+            variant="outline"
+            onClick={() => markAllAsRead()}
+            disabled={isMarkingAllRead || unreadItems.length === 0}
+          >
+            Mark all as read
+          </Button>
+        </RecordHeader>
+        <Card className="p-0">
+          <div className="p-3">
+            <OptionGroup
+              label="Notification status"
               value={activeTab}
-              onValueChange={(v) => setActiveTab(v as "all" | "unread" | "read")}
-              className="w-auto shrink-0"
-            >
-              <TabsList className="h-9 bg-muted/60 p-0.5 border border-border/40 shrink-0">
-                <TabsTrigger
-                  value="all"
-                  className="h-full text-xs px-3.5 font-semibold whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-                >
-                  All ({rawItems.length})
-                </TabsTrigger>
-                <TabsTrigger
-                  value="unread"
-                  className="h-full text-xs px-3.5 font-semibold whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-                >
-                  Unread ({unreadItems.length})
-                </TabsTrigger>
-                <TabsTrigger
-                  value="read"
-                  className="h-full text-xs px-3.5 font-semibold whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-                >
-                  Read ({readItems.length})
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </CardHeader>
+              onChange={(v) => setActiveTab(v as typeof activeTab)}
+              options={[
+                ["all", "All"],
+                ["unread", `Unread (${unreadItems.length})`],
+                ["read", "Read"],
+              ]}
+            />
+          </div>
 
           <CardContent className="p-0">
             {isLoading ? (
@@ -246,7 +106,7 @@ export default function NotificationsPage() {
                     key={notif._id}
                     className={cn(
                       "p-4 transition-colors hover:bg-muted/20 flex items-start gap-3.5",
-                      !notif.isRead && "bg-primary/[0.03]"
+                      !notif.isRead && "bg-primary/[0.03]",
                     )}
                   >
                     <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-muted/60 border border-border/60">
@@ -258,13 +118,9 @@ export default function NotificationsPage() {
                         {!notif.isRead && (
                           <span className="h-2 w-2 rounded-full bg-primary shrink-0 animate-pulse" />
                         )}
-                        <h4 className="font-semibold text-xs text-foreground truncate">
-                          {notif.title}
-                        </h4>
+                        <h4 className="font-semibold text-xs text-foreground truncate">{notif.title}</h4>
                       </div>
-                      <p className="text-xs text-muted-foreground leading-relaxed">
-                        {notif.body}
-                      </p>
+                      <p className="text-xs text-muted-foreground leading-relaxed">{notif.body}</p>
 
                       <div className="flex flex-wrap items-center gap-3 pt-1">
                         <span className="text-[11px] font-mono text-muted-foreground flex items-center gap-1">

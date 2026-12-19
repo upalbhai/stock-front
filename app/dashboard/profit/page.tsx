@@ -1,34 +1,15 @@
 "use client";
+import { OptionGroup } from "@/components/ui/option-group";
+import { RecordHeader, RecordSummary } from "@/components/ui/record-header";
+import { DatePeriod } from "@/components/ui/date-period";
+import { startOfDay, endOfDay } from "date-fns";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import {
-  TrendingUp,
-  TrendingDown,
-  Package,
-  AlertTriangle,
-  RotateCcw,
-  Gift,
-  Trash2,
-  Plus,
-  Calendar,
-  Search,
-  Info,
-  DollarSign,
-  ArrowUpRight,
-  ArrowDownRight,
-  Layers,
-  Sparkles,
-  Pencil,
-  AlertCircle,
-  Receipt,
-  HelpCircle,
-} from "lucide-react";
+import { TrendingDown, AlertTriangle, Trash2, Plus, Search, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { DataTable } from "@/components/ui/data-table";
@@ -40,13 +21,7 @@ import { formatCurrency, formatDateTime, formatNumber } from "@/lib/format";
 import { getErrorMessage } from "@/lib/error";
 import { toast } from "react-hot-toast";
 import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
-import { JollyDateRangePicker } from "@/components/ui/jolly-date-picker";
-import { parseDate } from "@internationalized/date";
-import {
-  buildStockUnitOptions,
-  getProductUnitLabel,
-  getStockPriceDefaults,
-} from "@/lib/productUtils";
+import { buildStockUnitOptions, getProductUnitLabel, getStockPriceDefaults } from "@/lib/productUtils";
 import type { Product } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -128,8 +103,8 @@ function getDefaultDateRange() {
   const start = new Date();
   start.setDate(start.getDate() - 29);
   return {
-    from: start.toISOString().split("T")[0] + "T00:00:00.000Z",
-    to: end.toISOString().split("T")[0] + "T23:59:59.999Z",
+    from: startOfDay(start).toISOString(),
+    to: endOfDay(end).toISOString(),
   };
 }
 
@@ -206,15 +181,7 @@ export default function ProfitPage() {
   const [editNote, setEditNote] = React.useState("");
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: [
-      "profit-ledger",
-      outletId,
-      query.from,
-      query.to,
-      query.ledgerSearch,
-      query.page,
-      query.limit,
-    ],
+    queryKey: ["profit-ledger", outletId, query.from, query.to, query.ledgerSearch, query.page, query.limit],
     queryFn: () =>
       reportService.getProfitLedger(token!, {
         outletId: outletId ?? undefined,
@@ -326,12 +293,12 @@ export default function ProfitPage() {
     const packagingMeta =
       selectedUnit && selectedUnit.key !== "base"
         ? {
-          soldQty: issueCount,
-          soldUnit: selectedUnit.soldUnit,
-          packagingUnitId: selectedUnit.packagingUnitId,
-          conversionFactor: selectedUnit.conversionFactor,
-          baseUnit,
-        }
+            soldQty: issueCount,
+            soldUnit: selectedUnit.soldUnit,
+            packagingUnitId: selectedUnit.packagingUnitId,
+            conversionFactor: selectedUnit.conversionFactor,
+            baseUnit,
+          }
         : { baseUnit, soldQty: issueCount, soldUnit: selectedUnit?.soldUnit ?? baseUnit };
 
     if (isGoodReturn) {
@@ -366,254 +333,56 @@ export default function ProfitPage() {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Profit & Loss Ledger
-            </h1>
-            <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-xs">
-              Accounting
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Track realized revenue, cost of goods sold, shrinkage losses, and unrealized inventory margins.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <JollyDateRangePicker
-            label="Report Period"
-            value={
-              query.from && query.to
-                ? {
-                  start: parseDate(query.from.split("T")[0]),
-                  end: parseDate(query.to.split("T")[0]),
-                }
-                : null
-            }
-            onChange={(val) => {
-              if (val) {
-                setQuery({
-                  from: val.start.toString() + "T00:00:00.000Z",
-                  to: val.end.toString() + "T23:59:59.999Z",
-                });
-              } else {
-                setQuery({ from: defaults.from, to: defaults.to });
-              }
-            }}
+      <RecordHeader title="Profit and loss">
+        <DatePeriod
+          label="Report dates"
+          from={query.from}
+          to={query.to}
+          onChange={(from, to) => setQuery({ from, to, page: 1 })}
+        />
+        <Button onClick={() => setShowIssueModal(true)}>
+          <Plus />
+          Record stock issue
+        </Button>
+      </RecordHeader>
+      {summary && (
+        <>
+          <RecordSummary
+            items={[
+              [
+                "Net profit",
+                <span key="profit" className={summary.netProfit < 0 ? "text-destructive" : "text-info"}>
+                  {formatCurrency(summary.netProfit, currency)}
+                </span>,
+              ],
+              ["Sales", formatCurrency(summary.realizedRevenue, currency)],
+              ["Cost of goods sold", formatCurrency(summary.realizedCost, currency)],
+              ["Stock losses", formatCurrency(summary.totalLoss, currency)],
+            ]}
           />
-
-          <Button
-            onClick={() => setShowIssueModal(true)}
-            className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Record Stock Issue</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Guide Pill Bar */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-        <div className="p-3 rounded-xl border border-border/70 bg-card shadow-2xs">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            Realized Profit
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-            Collected when a customer pays minus direct product COGS.
-          </p>
-        </div>
-
-        <div className="p-3 rounded-xl border border-border/70 bg-card shadow-2xs">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-            <span className="h-2 w-2 rounded-full bg-rose-500" />
-            Shrinkage & Losses
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-            Spoiled goods, damaged returns, or free replacements.
-          </p>
-        </div>
-
-        <div className="p-3 rounded-xl border border-border/70 bg-card shadow-2xs">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-            <span className="h-2 w-2 rounded-full bg-blue-500" />
-            Inventory at Cost
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-            Capital invested in active unsold inventory on hand.
-          </p>
-        </div>
-
-        <div className="p-3 rounded-xl border border-border/70 bg-card shadow-2xs">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-            <span className="h-2 w-2 rounded-full bg-amber-500" />
-            Potential Margin
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-            Projected gross markup if unsold stock clears at catalog price.
-          </p>
-        </div>
-      </div>
-
-      {/* Main KPI Stats Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* Sales Revenue */}
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Sales Revenue
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {isLoading ? "..." : formatCurrency(summary?.realizedRevenue ?? 0, currency)}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {summary?.ordersCount ?? 0} customer orders settled
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
-              <DollarSign className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* COGS */}
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Cost of Goods Sold
-              </p>
-              <p className="text-xl font-extrabold text-amber-600 dark:text-amber-400 tracking-tight mt-1 truncate">
-                {isLoading ? "..." : formatCurrency(summary?.realizedCost ?? 0, currency)}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Acquisition cost of sold units
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20">
-              <Package className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Net Profit */}
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Net Realized Profit
-                </p>
-                {marginPercent && (
-                  <span
-                    className={cn(
-                      "text-[10px] font-mono font-bold px-1.5 py-0.2 rounded border",
-                      Number(marginPercent) >= 0
-                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20"
-                        : "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20"
-                    )}
-                  >
-                    {marginPercent}%
-                  </span>
-                )}
+          <details className="rounded-xl border bg-card">
+            <summary className="p-4 text-sm font-medium">Stock value and profit margin</summary>
+            <dl className="grid grid-cols-2 gap-4 px-4 pb-4 text-sm tabular-nums md:grid-cols-4 [&_dt]:text-muted-foreground [&_dd]:font-semibold">
+              <div>
+                <dt>Profit margin</dt>
+                <dd>{marginPercent ? marginPercent + "%" : "N/A"}</dd>
               </div>
-              <p
-                className={cn(
-                  "text-xl font-extrabold tracking-tight mt-1 truncate",
-                  (summary?.netProfit ?? 0) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600"
-                )}
-              >
-                {isLoading ? "..." : formatCurrency(summary?.netProfit ?? 0, currency)}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Revenue minus COGS and losses
-              </p>
-            </div>
-            <div
-              className={cn(
-                "h-10 w-10 rounded-xl flex items-center justify-center shrink-0 border",
-                (summary?.netProfit ?? 0) >= 0
-                  ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-                  : "bg-rose-500/10 text-rose-600 border-rose-500/20"
-              )}
-            >
-              {(summary?.netProfit ?? 0) >= 0 ? (
-                <ArrowUpRight className="h-5 w-5" />
-              ) : (
-                <ArrowDownRight className="h-5 w-5" />
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Shrinkage & Loss */}
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Losses & Shrinkage
-              </p>
-              <p className="text-xl font-extrabold text-rose-600 dark:text-rose-400 tracking-tight mt-1 truncate">
-                {isLoading ? "..." : formatCurrency(summary?.totalLoss ?? 0, currency)}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Spoilage, damage & replacements
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-500/20">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Secondary Valuation & Loss Breakdown Bar */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-        <Card className="border border-border/70 bg-card p-4 flex items-center justify-between shadow-2xs">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              On-Hand Inventory (Cost)
-            </p>
-            <p className="text-base font-extrabold text-foreground mt-0.5 font-mono">
-              {formatCurrency(summary?.onHandCostValue ?? 0, currency)}
-            </p>
-            <p className="text-[10px] text-muted-foreground">Capital tied in warehouse/shelf</p>
-          </div>
-          <Package className="h-5 w-5 text-muted-foreground" />
-        </Card>
-
-        <Card className="border border-border/70 bg-card p-4 flex items-center justify-between shadow-2xs">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Unsold Potential Margin
-            </p>
-            <p className="text-base font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5 font-mono">
-              {formatCurrency(summary?.onHandPotentialMargin ?? 0, currency)}
-            </p>
-            <p className="text-[10px] text-muted-foreground">Expected profit upon total stock sale</p>
-          </div>
-          <Sparkles className="h-5 w-5 text-indigo-500" />
-        </Card>
-
-        <Card className="border border-border/70 bg-card p-4 flex items-center justify-between shadow-2xs">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-              Period Stock Invested
-            </p>
-            <p className="text-base font-extrabold text-foreground mt-0.5 font-mono">
-              {formatCurrency(summary?.stockInvested ?? 0, currency)}
-            </p>
-            <p className="text-[10px] text-muted-foreground">Inward goods purchased in timeframe</p>
-          </div>
-          <Layers className="h-5 w-5 text-muted-foreground" />
-        </Card>
-      </div>
-
-      {/* Movement Ledger Table */}
+              <div>
+                <dt>Stock at cost</dt>
+                <dd>{formatCurrency(summary.onHandCostValue, currency)}</dd>
+              </div>
+              <div>
+                <dt>Potential margin</dt>
+                <dd>{formatCurrency(summary.onHandPotentialMargin, currency)}</dd>
+              </div>
+              <div>
+                <dt>Stock purchased</dt>
+                <dd>{formatCurrency(summary.stockInvested, currency)}</dd>
+              </div>
+            </dl>
+          </details>
+        </>
+      )}
       <DataTable
         title="Stock & Money Movements"
         description="Comprehensive audit of sales, stock adjustments, customer returns, and write-offs."
@@ -630,38 +399,20 @@ export default function ProfitPage() {
         onPageChange={(p) => setQuery({ page: p })}
         onLimitChange={(l) => setQuery({ limit: l, page: 1 })}
         emptyStateText="No stock movements recorded in this period."
+        hasActiveFilters={activeTab !== "all"}
+        onClearFilters={() => setActiveTab("all")}
         filters={
-          <Tabs
+          <OptionGroup
+            label="Movement type"
             value={activeTab}
-            onValueChange={(v) => setActiveTab(v as "all" | "sales" | "losses" | "inflow")}
-          >
-            <TabsList className="h-9 bg-muted/60 p-0.5 border border-border/40">
-              <TabsTrigger
-                value="all"
-                className="text-xs px-3 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-              >
-                All Movements ({rawMovements.length})
-              </TabsTrigger>
-              <TabsTrigger
-                value="sales"
-                className="text-xs px-3 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-              >
-                Sales ({rawMovements.filter((m) => m.category === "sale").length})
-              </TabsTrigger>
-              <TabsTrigger
-                value="losses"
-                className="text-xs px-3 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-              >
-                Losses ({rawMovements.filter((m) => m.isLoss).length})
-              </TabsTrigger>
-              <TabsTrigger
-                value="inflow"
-                className="text-xs px-3 font-semibold text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-              >
-                Inward ({rawMovements.filter((m) => m.category === "stock_in" || m.category === "purchase").length})
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+            onChange={(v) => setActiveTab(v as typeof activeTab)}
+            options={[
+              ["all", "All"],
+              ["sales", "Sales"],
+              ["losses", "Losses"],
+              ["inflow", "Stock in"],
+            ]}
+          />
         }
         columns={[
           {
@@ -679,13 +430,7 @@ export default function ProfitPage() {
             render: (m) => (
               <div>
                 <Badge
-                  variant={
-                    m.isLoss
-                      ? "danger"
-                      : m.category === "sale"
-                        ? "soft"
-                        : "secondary"
-                  }
+                  variant={m.isLoss ? "danger" : m.category === "sale" ? "soft" : "secondary"}
                   className="text-[10px] capitalize font-semibold"
                 >
                   {m.categoryLabel}
@@ -719,7 +464,7 @@ export default function ProfitPage() {
               <span
                 className={cn(
                   "text-xs font-bold font-mono",
-                  m.qty >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600"
+                  m.qty >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600",
                 )}
               >
                 {m.qty >= 0 ? "+" : ""}
@@ -764,7 +509,7 @@ export default function ProfitPage() {
                         ? "text-emerald-600 dark:text-emerald-400"
                         : impact.tone === "loss"
                           ? "text-rose-600"
-                          : "text-muted-foreground"
+                          : "text-muted-foreground",
                     )}
                   >
                     {impact.value === 0
@@ -862,7 +607,7 @@ export default function ProfitPage() {
                     "w-full rounded-lg px-3 py-2 text-left text-sm transition flex items-center justify-between",
                     selectedProduct?._id === p._id
                       ? "bg-primary/10 ring-1 ring-primary/30 text-primary font-semibold"
-                      : "hover:bg-muted/60 text-foreground"
+                      : "hover:bg-muted/60 text-foreground",
                   )}
                 >
                   <span className="truncate">{p.name}</span>
@@ -894,7 +639,7 @@ export default function ProfitPage() {
                       "rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer border",
                       issueUnitKey === opt.key
                         ? "bg-primary text-white border-primary"
-                        : "bg-muted/60 text-muted-foreground border-border/60 hover:text-foreground"
+                        : "bg-muted/60 text-muted-foreground border-border/60 hover:text-foreground",
                     )}
                   >
                     {opt.label}
@@ -1078,8 +823,8 @@ export default function ProfitPage() {
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 flex gap-2.5 text-amber-800 dark:text-amber-300 items-start text-xs">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
               <p>
-                Deleting this record will restore{" "}
-                <strong>{Math.abs(deleteEntry.qty)} units</strong> back to on-hand product inventory.
+                Deleting this record will restore <strong>{Math.abs(deleteEntry.qty)} units</strong> back to on-hand
+                product inventory.
               </p>
             </div>
             <div className="flex gap-3 pt-2">

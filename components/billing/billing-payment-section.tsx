@@ -1,6 +1,5 @@
 "use client";
 
-import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Banknote, QrCode, CreditCard, Wallet, Split, BookOpen } from "lucide-react";
@@ -53,6 +52,7 @@ export function BillingPaymentSection({
           return (
             <button
               key={pm.value}
+              aria-pressed={isSelected}
               type="button"
               onClick={() => onSelectMethod(pm.value)}
               className={cn(

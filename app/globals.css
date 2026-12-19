@@ -43,6 +43,7 @@
   --color-card: var(--card);
   --color-warning: var(--warning);
   --color-info: var(--info);
+  --color-success: var(--info);
   /* Legacy aliases */
   --color-surface: var(--card);
   --color-text: var(--foreground);
@@ -57,105 +58,66 @@
   --radius-4xl: calc(var(--radius) * 2.2);
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   LIGHT THEME — Apple-inspired clean white + subtle neutrality
-   ═══════════════════════════════════════════════════════════════════════════ */
 :root {
-  --background: #FFFFFF;
-  --foreground: #1C1C1E;
-
-  --card: #FFFFFF;
-  --card-foreground: #1C1C1E;
-  --popover: #FFFFFF;
-  --popover-foreground: #1C1C1E;
-
-  --primary: #0066CC;
-  --primary-foreground: #FFFFFF;
-
-  --secondary: #F5F5F7;
-  --secondary-foreground: #1C1C1E;
-
-  --muted: #F5F5F7;
-  --muted-foreground: #6C6C70;
-
-  --accent: #E8F0FE;
-  --accent-foreground: #0066CC;
-
-  --destructive: #FF3B30;
-  --destructive-foreground: #FFFFFF;
-
-  --warning: #FF9500;
-  --info: #34C759;
-
-  --border: #D9D9E0;
-  --input: #E5E5EA;
-  --ring: #0066CC;
-  --radius: 0.875rem;
-
-  --chart-1: #0066CC;
-  --chart-2: #34C759;
-  --chart-3: #FF9500;
-  --chart-4: #AF52DE;
-  --chart-5: #FF3B30;
-
-  --sidebar: #FFFFFF;
-  --sidebar-foreground: #1C1C1E;
-  --sidebar-primary: #0066CC;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #F5F5F7;
-  --sidebar-accent-foreground: #0066CC;
-  --sidebar-border: #D9D9E0;
-  --sidebar-ring: #0066CC;
+  --background: #ffffff;
+  --foreground: #18263a;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #1459c7;
+  --primary-foreground: #ffffff;
+  --secondary: #edf2f8;
+  --secondary-foreground: #25364e;
+  --muted: #f3f6fa;
+  --muted-foreground: #52647a;
+  --accent: #e8f0ff;
+  --accent-foreground: #114fae;
+  --destructive: #ba3135;
+  --destructive-foreground: #ffffff;
+  --warning: #945007;
+  --info: #087653;
+  --border: #dce3ed;
+  --input: #c6d2e1;
+  --ring: var(--primary);
+  --radius: 0.65rem;
+  --chart-1: var(--primary);
+  --chart-2: var(--info);
+  --chart-3: #dc8526;
+  --chart-4: #8264c5;
+  --chart-5: var(--destructive);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--secondary-foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--muted);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
-   DARK THEME — Nothing-inspired deep black + crisp white, bold & modern
-   ═══════════════════════════════════════════════════════════════════════════ */
-.dark {
-  --background: #000000;
-  --foreground: #F5F5F7;
-
-  --card: #0D0D0F;
-  --card-foreground: #F5F5F7;
-  --popover: #0D0D0F;
-  --popover-foreground: #F5F5F7;
-
-  --primary: #0088FF;
-  --primary-foreground: #FFFFFF;
-
-  --secondary: #1C1C1E;
-  --secondary-foreground: #F5F5F7;
-
-  --muted: #1C1C1E;
-  --muted-foreground: #98989E;
-
-  --accent: #1A2A3A;
-  --accent-foreground: #0088FF;
-
-  --destructive: #FF453A;
-  --destructive-foreground: #FFFFFF;
-
-  --warning: #FF9F0A;
-  --info: #32D74B;
-
-  --border: #2C2C2E;
-  --input: #1C1C1E;
-  --ring: #0088FF;
-
-  --chart-1: #0088FF;
-  --chart-2: #32D74B;
-  --chart-3: #FF9F0A;
-  --chart-4: #BF5AF2;
-  --chart-5: #FF453A;
-
-  --sidebar: #000000;
-  --sidebar-foreground: #F5F5F7;
-  --sidebar-primary: #0088FF;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #1C1C1E;
-  --sidebar-accent-foreground: #0088FF;
-  --sidebar-border: #2C2C2E;
-  --sidebar-ring: #0088FF;
+@media screen {
+  .dark {
+    color-scheme: dark;
+    --background: #0e1726;
+    --foreground: #eaf0fa;
+    --card: #162235;
+    --primary: #8fbdff;
+    --primary-foreground: #0a2345;
+    --secondary: #24344b;
+    --secondary-foreground: #dfe9f7;
+    --muted: #1e2c41;
+    --muted-foreground: #afc0d7;
+    --accent: #213f67;
+    --accent-foreground: #b5d5ff;
+    --destructive: #ff9999;
+    --destructive-foreground: #301219;
+    --warning: #ffca7e;
+    --info: #6ee0bb;
+    --border: #31425b;
+    --input: #4a5f7b;
+    --chart-4: #b8a1ef;
+  }
 }
 
 @layer base {
@@ -165,6 +127,19 @@
 
   body {
     @apply bg-background text-foreground;
+  }
+
+  :where(a[href], button, summary, select, label[for], [role="tab"], [role="menuitem"], input[type="checkbox"], input[type="radio"]) {
+    cursor: pointer;
+  }
+
+  :disabled, [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :where(a, button, summary, select, input, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 
   html {
@@ -388,6 +363,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
   .animate-apple-rise,
   .animate-apple-hero,
   .animate-apple-fade,
@@ -400,6 +381,10 @@
 }
 
 @media print {
+  :root {
+    color-scheme: light !important;
+  }
+
   body {
     background: #fff;
     color: #000;
@@ -407,8 +392,55 @@
 
   header,
   nav,
+  [data-slot="sidebar"],
   .no-print {
     display: none !important;
+  }
+
+  [data-slot="sidebar-wrapper"],
+  [data-slot="sidebar-inset"],
+  [data-slot="sidebar-inset"] > div {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff;
+  }
+
+  .sales-report > section > dl {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .sales-report :is(section, li, tr) {
+    break-inside: avoid;
+  }
+
+  /* A phone may still be showing list rows when the print dialog opens. */
+  .sales-report li {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    align-items: baseline;
+    column-gap: 1rem;
+  }
+
+  .sales-report li dl > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem;
+  }
+
+  .sales-report li :is(div, dt) {
+    margin: 0;
+  }
+
+  .sales-report [data-slot="table-container"] {
+    overflow: visible;
+  }
+
+  .sales-report :is(th, td, li) {
+    height: auto;
+    padding-block: 0.2rem;
+    font-size: 10pt;
   }
 
   #receipt,
@@ -422,4 +454,26 @@
     top: 0;
     width: 100%;
   }
+}
+
+/* Keep touch controls usable inside dense forms and record lists. */
+@media (max-width: 639px), (pointer: coarse) {
+  :is(main, [role="dialog"]) :is([data-slot="button"], [role="combobox"], [role="tab"], input:not([type="checkbox"], [type="radio"], [type="hidden"])) {
+    min-height: 2.75rem;
+  }
+  :is(main, [role="dialog"]) [data-size^="icon"] {
+    min-width: 2.75rem;
+  }
+  :is(main, [role="dialog"]) [data-slot="button"]:has(> svg:only-child) {
+    min-width: 2.75rem;
+  }
+  :is(main, [role="dialog"]) :is(input, textarea, select) {
+    font-size: 1rem;
+  }
+}
+
+main [role="tablist"] {
+  height: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
 }

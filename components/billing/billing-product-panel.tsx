@@ -1,20 +1,9 @@
 "use client";
 
 import * as React from "react";
-import {
-  Search,
-  RefreshCw,
-  ScanLine,
-  X,
-  Package,
-  ShoppingCart,
-  Sparkles,
-  AlertTriangle,
-  CheckCircle2,
-} from "lucide-react";
+import { Search, RefreshCw, ScanLine, X, Package, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Pagination } from "@/components/ui/pagination";
 import { formatCurrency } from "@/lib/format";
 import { getProductUnitLabel, getWholesalePriceHint, getActivePackagingUnits } from "@/lib/productUtils";
@@ -41,7 +30,6 @@ type BillingProductPanelProps = {
   cartItems: LineItem[];
   isWholesale: boolean;
   onAddProduct: (product: Product) => void;
-  mobileBottomPadding?: boolean;
 };
 
 export function BillingProductPanel({
@@ -62,15 +50,19 @@ export function BillingProductPanel({
   cartItems,
   isWholesale,
   onAddProduct,
-  mobileBottomPadding = true,
 }: BillingProductPanelProps) {
   const { user } = useAuth();
   const currency = user?.currency || "INR";
   const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const list = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    list.current?.scrollTo({ top: 0 });
+  }, [prodPage, search]);
 
   // Keyboard shortcut listener for F2 (search) and F4 (scan)
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"]')) return;
       if (e.key === "F2") {
         e.preventDefault();
         searchInputRef.current?.focus();
@@ -84,12 +76,7 @@ export function BillingProductPanel({
   }, [onOpenScanner]);
 
   return (
-    <div
-      className={cn(
-        "flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden",
-        mobileBottomPadding && "pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0"
-      )}
-    >
+    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
       {/* Search and Action Toolbar */}
       <div className="flex shrink-0 items-center justify-between gap-2 px-1 pt-1 sm:px-0 sm:pt-0">
         <div className="flex w-full items-center gap-2">
@@ -103,14 +90,15 @@ export function BillingProductPanel({
               onKeyDown={(e) => {
                 if (e.key === "Enter") onSearchEnter();
               }}
-              placeholder="Search product name, SKU or barcode (F2)..."
-              className="h-10 pl-9 pr-9 text-xs sm:text-sm rounded-xl border-border/80 bg-card shadow-2xs focus:border-primary w-full"
+              placeholder="Find a product"
+              aria-label="Search products by name, SKU or barcode"
+              className="bg-card pl-9 pr-9"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => onSearchChange("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer p-0.5"
+                className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground hover:text-foreground"
                 aria-label="Clear search"
               >
                 <X className="h-4 w-4" />
@@ -140,12 +128,14 @@ export function BillingProductPanel({
             variant="outline"
             size="icon"
             onClick={onRefetch}
-            disabled={prodIsRefetching}
+            disabled={prodIsRefetching || prodCooldownSeconds > 0}
             className="shrink-0 h-10 w-10 rounded-xl border-border/80 bg-card shadow-2xs hover:bg-muted cursor-pointer"
             title={prodCooldownSeconds > 0 ? `Wait ${prodCooldownSeconds}s` : "Refresh catalog"}
             aria-label="Refresh catalog"
           >
-            <RefreshCw className={cn("h-4 w-4 text-muted-foreground", prodIsRefetching && "animate-spin text-primary")} />
+            <RefreshCw
+              className={cn("h-4 w-4 text-muted-foreground", prodIsRefetching && "animate-spin text-primary")}
+            />
           </Button>
         </div>
 
@@ -161,9 +151,9 @@ export function BillingProductPanel({
       </div>
 
       {/* Product Catalog Grid Container */}
-      <div className="relative min-h-0 flex-1 overflow-y-auto px-1 sm:px-0 pt-2">
+      <div ref={list} className="relative min-h-0 flex-1 overflow-y-auto p-1">
         {productsFetching && products.length === 0 ? (
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-3">
             {Array.from({ length: 8 }).map((_, i) => (
               <div
                 key={i}
@@ -202,30 +192,25 @@ export function BillingProductPanel({
                   Clear search
                 </Button>
               )}
-              <Button
-                variant="soft"
-                size="sm"
-                className="rounded-xl text-xs gap-1.5"
-                onClick={onOpenScanner}
-              >
+              <Button variant="soft" size="sm" className="rounded-xl text-xs gap-1.5" onClick={onOpenScanner}>
                 <ScanLine className="h-3.5 w-3.5" />
                 <span>Scan barcode</span>
               </Button>
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-3">
             {products.map((product) => {
               const cartQty = cartItems
                 .filter((i) => i.id === product._id)
-                .reduce((s, i) => s + (i.baseQty ?? (i.soldQty ?? i.qty)), 0);
+                .reduce((s, i) => s + (i.baseQty ?? i.soldQty ?? i.qty), 0);
               const unitLabel = getProductUnitLabel(product);
               const packHint = isWholesale ? getWholesalePriceHint(product, currency) : null;
               const hasPackaging = getActivePackagingUnits(product).length > 0;
               const isOutOfStock = (product.onHandQty ?? 0) <= 0;
-              const isMaxInCart = (product.onHandQty !== undefined) && cartQty >= product.onHandQty;
+              const isMaxInCart = product.onHandQty !== undefined && cartQty >= product.onHandQty;
               const isDisabled = isOutOfStock || isMaxInCart;
-              const isLowStock = product.onHandQty > 0 && product.onHandQty <= (product.lowStockThreshold || 10);
+              const isLowStock = product.onHandQty - cartQty <= (product.lowStockThreshold ?? 10);
               const inCart = cartQty > 0;
 
               return (
@@ -235,101 +220,56 @@ export function BillingProductPanel({
                   disabled={isDisabled}
                   onClick={() => onAddProduct(product)}
                   className={cn(
-                    "group relative flex flex-col justify-between rounded-2xl border p-3 text-left transition-all duration-150 cursor-pointer select-none",
+                    "relative flex min-w-0 flex-col justify-between gap-3 rounded-xl border p-3 text-left transition-colors select-none [overflow-wrap:anywhere]",
                     inCart
                       ? "border-primary bg-primary/[0.04] shadow-xs ring-1 ring-primary/40 hover:border-primary hover:bg-primary/[0.07]"
-                      : "border-border/80 bg-card shadow-2xs hover:border-primary/50 hover:shadow-xs",
-                    isDisabled && "opacity-50 grayscale cursor-not-allowed hover:border-border/80 hover:shadow-none"
+                      : "border-border bg-card enabled:hover:border-primary",
+                    isDisabled && "cursor-not-allowed",
+                    isOutOfStock && "bg-muted",
                   )}
                 >
-                  {/* Quantity In Cart Badge */}
-                  {inCart && (
-                    <div className="absolute -right-1.5 -top-1.5 z-10 flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-black text-primary-foreground shadow-sm">
-                      <ShoppingCart className="h-3 w-3" />
-                      <span>{cartQty}</span>
-                    </div>
-                  )}
-
-                  {/* Top: Product Image or Icon placeholder & Title */}
-                  <div className="w-full space-y-2">
-                    {product.image ? (
-                      <div className="relative h-18 w-full overflow-hidden rounded-xl border border-border/50 bg-muted/30">
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-                          loading="lazy"
-                        />
-                      </div>
-                    ) : null}
-
-                    <div>
-                      <div className="flex items-start justify-between gap-1">
-                        <p
-                          className="line-clamp-2 text-xs sm:text-[13px] font-bold leading-snug text-foreground/90 group-hover:text-foreground"
-                          title={product.name}
-                        >
-                          {product.name}
-                        </p>
-                        {isWholesale && hasPackaging && (
-                          <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">
-                            Bulk
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Barcode / SKU if available */}
-                      {product.barcode && (
-                        <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/70 truncate">
-                          {product.barcode}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Bottom: Stock Status & Price */}
-                  <div className="mt-2.5 w-full space-y-1.5 border-t border-border/50 pt-2">
-                    {/* Stock pill */}
-                    <div className="flex items-center justify-between text-[11px]">
-                      {isOutOfStock ? (
-                        <span className="font-semibold text-destructive flex items-center gap-1">
-                          <AlertTriangle className="h-3 w-3" />
-                          Out of Stock
-                        </span>
-                      ) : isMaxInCart ? (
-                        <span className="font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                          <AlertTriangle className="h-3 w-3" />
-                          Max in cart ({product.onHandQty} {unitLabel})
-                        </span>
-                      ) : isLowStock ? (
-                        <span className="font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                          <AlertTriangle className="h-3 w-3" />
-                          {product.onHandQty - cartQty} {unitLabel} left
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground font-medium">
-                          {product.onHandQty - cartQty} {unitLabel} in stock
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Price display */}
-                    <div className="flex items-baseline justify-between gap-1">
-                      <p className="text-sm sm:text-base font-black tracking-tight text-foreground">
-                        {formatCurrency(product.price, currency)}
-                        <span className="text-[11px] font-medium text-muted-foreground ml-0.5">
-                          /{unitLabel}
-                        </span>
-                      </p>
-                    </div>
-
-                    {/* Wholesale packaging hint */}
-                    {packHint && (
-                      <p className="line-clamp-1 text-[10px] text-muted-foreground/90 font-medium">
-                        {packHint}
-                      </p>
+                  <span className="block w-full">
+                    {product.image && (
+                      <img
+                        src={product.image}
+                        alt=""
+                        loading="lazy"
+                        className="mb-2 h-20 w-full rounded-lg object-contain"
+                      />
                     )}
-                  </div>
+                    <span className="block text-sm font-semibold leading-snug">{product.name}</span>
+                    {product.barcode && (
+                      <span className="mt-1 block text-xs text-muted-foreground">{product.barcode}</span>
+                    )}
+                  </span>
+                  <span className="block w-full space-y-1">
+                    <span className="block text-base font-semibold tabular-nums">
+                      {formatCurrency(product.price, currency)}
+                      <span className="text-xs font-normal text-muted-foreground"> / {unitLabel}</span>
+                    </span>
+                    {packHint && <span className="block text-xs text-muted-foreground">{packHint}</span>}
+                    {isWholesale && hasPackaging && !packHint && (
+                      <span className="block text-xs text-primary">Pack sizes</span>
+                    )}
+                    <span
+                      className={cn(
+                        "block text-xs font-medium",
+                        isOutOfStock ? "text-destructive" : isLowStock ? "text-warning" : "text-muted-foreground",
+                      )}
+                    >
+                      {isOutOfStock
+                        ? "Out of stock"
+                        : isMaxInCart
+                          ? "All stock in bill"
+                          : `${product.onHandQty - cartQty} ${unitLabel} left`}
+                    </span>
+                    {inCart && (
+                      <span className="flex items-center gap-1 text-xs font-semibold text-primary">
+                        <ShoppingCart className="size-3.5" />
+                        {cartQty} {unitLabel} in bill
+                      </span>
+                    )}
+                  </span>
                 </button>
               );
             })}

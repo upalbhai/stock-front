@@ -65,7 +65,7 @@ export function AiAssistantWidget() {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50">
+    <div className="fixed bottom-5 right-5 z-40 hidden lg:block print:hidden">
       {open ? (
         <div className="flex h-[480px] w-[350px] sm:w-[390px] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
           <div className="flex items-center justify-between border-b border-border bg-primary/5 px-4 py-3">

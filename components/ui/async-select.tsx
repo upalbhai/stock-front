@@ -1,12 +1,19 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Popover } from "radix-ui";
+import { Check, ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type Option = { _id?: string; id?: string; name?: string; label?: string; [k: string]: any };
 
-type LoadOptionsResult = { data: Option[]; meta?: { pagination?: { page: number; limit: number; total: number; totalPages: number } } };
+type LoadOptionsResult = {
+  data: Option[];
+  meta?: { pagination?: { page: number; limit: number; total: number; totalPages: number } };
+};
 
 type Props = {
+  id?: string;
   value?: Option | Option[] | null;
   onChange?: (val: Option | Option[] | null) => void;
   loadOptions: (params: { page: number; limit: number; search?: string }) => Promise<LoadOptionsResult>;
@@ -20,7 +27,21 @@ type Props = {
   labelKey?: string;
 };
 
-export default function AsyncSelect({ value, onChange, loadOptions, multi = false, searchable = true, pageSize = 50, placeholder = "Select...", creatable = false, className = "", idKey = "_id", labelKey = "name" }: Props) {
+export default function AsyncSelect({
+  id,
+  value,
+  onChange,
+  loadOptions,
+  multi = false,
+  searchable = true,
+  pageSize = 50,
+  placeholder = "Select...",
+  creatable = false,
+  className = "",
+  idKey = "_id",
+  labelKey = "name",
+}: Props) {
+  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Option[]>([]);
   const [page, setPage] = useState(1);
@@ -30,7 +51,7 @@ export default function AsyncSelect({ value, onChange, loadOptions, multi = fals
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const listEndRef = useRef<HTMLDivElement | null>(null);
-  const cacheRef = useRef<Record<string, { items: Option[], hasMore: boolean, page: number }>>({});
+  const cacheRef = useRef<Record<string, { items: Option[]; hasMore: boolean; page: number }>>({});
 
   useEffect(() => {
     if (!open && search !== "") {
@@ -50,6 +71,8 @@ export default function AsyncSelect({ value, onChange, loadOptions, multi = fals
     if (!open) return;
     const cached = cacheRef.current[debouncedSearch];
     if (cached) {
+      setLoading(false);
+      setFailed(false);
       setItems(cached.items);
       setPage(cached.page);
       setHasMore(cached.hasMore);
@@ -66,31 +89,38 @@ export default function AsyncSelect({ value, onChange, loadOptions, multi = fals
       const cached = cacheRef.current[debouncedSearch];
       if (cached && cached.page >= page && cached.items.length > 0) return;
       if (page !== 1 && !hasMore) return;
-      
+
       setLoading(true);
+      setFailed(false);
       try {
         const res = await loadOptions({ page, limit: pageSize, search: debouncedSearch });
         if (!mounted) return;
-        const newItems = res.data.map((d: any) => ({ ...d, id: d[idKey] ?? d.id, label: d[labelKey] ?? d.name ?? d.label }));
-        
+        const newItems = res.data.map((d: any) => ({
+          ...d,
+          id: d[idKey] ?? d.id,
+          label: d[labelKey] ?? d.name ?? d.label,
+        }));
+
         const totalPages = res.meta?.pagination?.totalPages ?? (res.data.length < pageSize ? page : page + 1);
         const more = page < totalPages;
-        
+
         setItems((s) => {
           const finalItems = page === 1 ? newItems : [...s, ...newItems];
           cacheRef.current[debouncedSearch] = { items: finalItems, page, hasMore: more };
           return finalItems;
         });
-        
+
         setHasMore(more);
-      } catch (e) {
-        // ignore
+      } catch {
+        if (mounted) setFailed(true);
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     }
     if (open) fetchPage();
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, [page, debouncedSearch, open]);
 
   useEffect(() => {
@@ -98,16 +128,14 @@ export default function AsyncSelect({ value, onChange, loadOptions, multi = fals
     if (!el) return;
     const obs = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
-        if (entry.isIntersecting && hasMore && !loading && items.length > 0) {
+        if (entry.isIntersecting && hasMore && !loading && !failed && items.length > 0) {
           setPage((p) => p + 1);
         }
       });
     });
     obs.observe(el);
     return () => obs.disconnect();
-  }, [listEndRef.current, hasMore, loading, items.length]);
-
-  const toggle = () => setOpen((o) => !o);
+  }, [open, hasMore, loading, failed, items.length]);
 
   const isSelected = (opt: Option) => {
     if (multi) {
@@ -120,7 +148,8 @@ export default function AsyncSelect({ value, onChange, loadOptions, multi = fals
     if (multi) {
       const arr = Array.isArray(value) ? [...(value as Option[])] : [];
       const exists = arr.findIndex((a) => (a.id ?? a._id) === (opt.id ?? opt._id));
-      if (exists >= 0) arr.splice(exists, 1); else arr.push(opt);
+      if (exists >= 0) arr.splice(exists, 1);
+      else arr.push(opt);
       onChange?.(arr);
     } else {
       onChange?.(opt);
@@ -143,71 +172,83 @@ export default function AsyncSelect({ value, onChange, loadOptions, multi = fals
   }
 
   return (
-    <div className={`relative ${className}`}>
-      <button 
-        type="button" 
-        onClick={toggle} 
-        className="w-full rounded-2xl border border-border bg-surface px-3.5 py-2 text-left flex items-center justify-between focus:border-primary focus:outline-none transition text-foreground"
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        id={id}
+        type="button"
+        className={cn(
+          "flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-left text-sm sm:min-h-10",
+          className,
+        )}
       >
-        <div className="flex-1 min-w-0">
-          {multi ? (
-            <div className="flex flex-wrap gap-1.5">
-              {Array.isArray(value) && (value as Option[]).length ? (value as Option[]).map((v) => (
-                <span key={v.id ?? v._id} className="text-xs bg-muted text-muted-foreground px-2 py-1 rounded-lg font-medium">{v[labelKey] ?? v.label}</span>
-              )) : <span className="text-muted-foreground text-sm">{placeholder}</span>}
-            </div>
-          ) : (
-            <span className="text-sm font-medium">
-              {(value && ((value as any)[labelKey] ?? (value as any).label)) ?? <span className="text-muted-foreground">{placeholder}</span>}
-            </span>
-          )}
-        </div>
-        <svg className="h-4 w-4 text-muted-foreground ml-2 shrink-0 transition" viewBox="0 0 20 20" fill="none"><path d="M6 8l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-      </button>
-
-      {open && (
-        <div className="absolute z-50 mt-1.5 w-full bg-popover border border-border text-popover-foreground rounded-2xl shadow-soft max-h-72 overflow-auto p-1.5">
+        <span className="min-w-0 truncate">
+          {(Array.isArray(value) ? value : value ? [value] : [])
+            .map((option) => option[labelKey] ?? option.label)
+            .join(", ") || <span className="text-muted-foreground">{placeholder}</span>}
+        </span>
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="start"
+          aria-label={placeholder}
+          sideOffset={4}
+          collisionPadding={10}
+          className="z-[60] max-h-[min(20rem,var(--radix-popover-content-available-height))] w-[var(--radix-popover-trigger-width)] min-w-48 overflow-y-auto overscroll-contain rounded-lg border bg-popover p-1 text-sm text-popover-foreground shadow-lg"
+          onKeyDown={(e) => {
+            if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
+            e.preventDefault();
+            const options = Array.from(e.currentTarget.querySelectorAll<HTMLElement>("input,button"));
+            const index = options.indexOf(document.activeElement as HTMLElement);
+            options[index + (e.key === "ArrowUp" ? -1 : 1)]?.focus();
+          }}
+        >
           {searchable && (
-            <div className="p-1">
-              <input 
-                autoFocus 
-                value={search} 
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }} 
-                placeholder="Search..." 
-                className="w-full bg-surface border border-border rounded-xl px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary outline-none transition" 
+            <div className="sticky top-0 bg-popover p-1">
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label={"Search " + placeholder}
+                placeholder="Search"
+                className="min-h-11 w-full rounded-lg border bg-card px-3 text-base sm:min-h-9 sm:text-sm"
               />
             </div>
           )}
-
-          <ul className="space-y-0.5 mt-1">
-            {items.map((opt) => (
-              <li 
-                key={opt.id ?? opt._id} 
-                onClick={() => handleSelect(opt)} 
-                className={`px-3 py-2 text-sm rounded-xl cursor-pointer hover:bg-muted/50 flex justify-between items-center transition ${isSelected(opt) ? "bg-muted/80 font-semibold text-primary" : "text-foreground"}`}
+          {items.map((opt) => (
+            <button
+              type="button"
+              key={opt.id ?? opt._id}
+              aria-pressed={!!isSelected(opt)}
+              onClick={() => handleSelect(opt)}
+              className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left hover:bg-muted focus-visible:bg-muted aria-pressed:text-primary sm:min-h-9"
+            >
+              <span className="[overflow-wrap:anywhere]">{opt[labelKey] ?? opt.label}</span>
+              {isSelected(opt) && <Check aria-hidden className="size-4 shrink-0" />}
+            </button>
+          ))}
+          {creatable &&
+            search.trim() &&
+            !items.some((i) => String(i[labelKey] ?? i.label).toLowerCase() === search.toLowerCase()) && (
+              <button
+                type="button"
+                onClick={() => handleCreateLabel(search.trim())}
+                className="min-h-11 w-full rounded-lg bg-primary px-3 text-primary-foreground"
               >
-                <span className="truncate">{opt[labelKey] ?? opt.label}</span>
-                {isSelected(opt) && <span className="text-xs text-primary font-bold">✓</span>}
-              </li>
-            ))}
-          </ul>
-
-          {creatable && search && !items.some(i => (i[labelKey] ?? i.label).toLowerCase() === search.toLowerCase()) && (
-            <div className="border-t border-border mt-1.5 p-1">
-              <button 
-                onClick={() => handleCreateLabel(search)} 
-                className="w-full rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 px-3 py-1.5 text-sm font-semibold transition"
-              >
-                Create "{search}"
+                Create “{search}”
               </button>
-            </div>
-          )}
-
-          <div ref={listEndRef} className="h-2" />
-          {loading && <div className="p-2 text-center text-xs text-muted-foreground animate-pulse">Loading...</div>}
-          {!loading && items.length === 0 && <div className="p-2 text-center text-xs text-muted-foreground">No results</div>}
-        </div>
-      )}
-    </div>
+            )}
+          <div ref={listEndRef} className="h-px" />
+          <div role="status" className="text-center text-sm text-muted-foreground empty:hidden">
+            {loading
+              ? "Loading…"
+              : failed
+                ? "Could not load choices. Reopen to retry."
+                : !items.length
+                  ? "No results"
+                  : null}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

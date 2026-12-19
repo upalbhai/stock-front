@@ -6,11 +6,6 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
-type Outlet = {
-  _id: string;
-  name: string;
-  code?: string;
-};
 
 export function OutletSwitcher({ className }: { className?: string }) {
   const { outletId, setOutletId } = useAuth();
@@ -28,10 +23,12 @@ export function OutletSwitcher({ className }: { className?: string }) {
 
   return (
     <Select
+      aria-label="Current outlet"
       value={outletId ?? outlets[0]?._id ?? ""}
       onValueChange={setOutletId}
       placeholder="Select outlet"
       size="sm"
+      triggerClassName="h-11 gap-1 px-2 text-sm sm:h-10 sm:px-3 [&>span:first-child]:truncate [&>span:first-child]:text-left"
       options={outlets.map((outlet) => ({
         value: outlet._id,
         label: outlet.name,

@@ -2,11 +2,10 @@
 
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { ArrowLeft, Printer, Loader2, Receipt, Banknote, CheckCircle, Calculator, FileText, User, BookOpen, AlertCircle } from "lucide-react";
+import { ArrowLeft, Printer, Loader2, Receipt, Banknote, FileText, User, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import { CustomerPicker } from "@/components/billing/customer-picker";
 import { BillingPaymentSection } from "@/components/billing/billing-payment-section";
 import { BillingKhataSection } from "@/components/billing/billing-khata-section";
@@ -99,6 +98,12 @@ export function BillingPaymentModal({
   // Cash tender calculator state
   const [cashTendered, setCashTendered] = useState<number | "">("");
   const [khataCustomerModalOpen, setKhataCustomerModalOpen] = useState(false);
+  React.useEffect(()=>{
+    if(!open) {
+      setCashTendered("");
+      setKhataCustomerModalOpen(false);
+    }
+  },[open]);
 
   // Quick cash tender preset chips
   const quickCashOptions = React.useMemo(() => {
@@ -115,40 +120,12 @@ export function BillingPaymentModal({
 
   return (
     <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
-      <DialogContent className="sm:max-w-[95vw] md:max-w-4xl lg:max-w-5xl w-[95vw] h-[92vh] max-h-[850px] p-0 overflow-hidden flex flex-col gap-0 rounded-2xl bg-card border border-border/80 shadow-2xl">
-        <DialogTitle className="sr-only">Checkout Settlement</DialogTitle>
-        <DialogDescription className="sr-only">
-          Verify items, calculate tax, select payment method, and complete bill.
-        </DialogDescription>
-
-        {/* Modal Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-border/70 bg-muted/20 px-5 py-3.5">
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onClose}
-              className="h-8 w-8 rounded-lg hover:bg-muted cursor-pointer"
-              aria-label="Back to billing"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <div>
-              <h2 className="text-base font-bold tracking-tight text-foreground">
-                Checkout Settlement
-              </h2>
-              <p className="text-[11px] text-muted-foreground">
-                {billing.items.length} {billing.items.length === 1 ? "line item" : "line items"}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-sm font-bold text-muted-foreground">Amount Payable:</span>
-            <span className="font-mono text-lg font-black tracking-tight text-primary">
-              {formatCurrency(total, userCurrency)}
-            </span>
-          </div>
+      <DialogContent showCloseButton={false} className="flex h-[100dvh] w-full max-w-full flex-col gap-0 overflow-hidden rounded-none border-0 bg-card p-0 sm:h-[92dvh] sm:max-h-[850px] sm:max-w-[95vw] sm:rounded-xl lg:max-w-5xl">
+        <DialogDescription className="sr-only">Select how the customer is paying and complete the bill.</DialogDescription>
+        <div className="flex shrink-0 items-center gap-2 border-b p-3">
+          <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Back to billing"><ArrowLeft/></Button>
+          <DialogTitle className="text-base font-semibold">Payment</DialogTitle>
+          <span className="ml-auto text-lg font-semibold tabular-nums text-primary">{formatCurrency(total,userCurrency)}</span>
         </div>
 
         {/* Two Column Layout */}
@@ -292,8 +269,8 @@ export function BillingPaymentModal({
           </div>
 
           {/* Right Column: Payment Settlement Controls */}
-          <div className="flex flex-1 md:flex-none w-full md:w-[460px] md:shrink-0 flex-col min-h-0 bg-card">
-            <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-5 scrollbar-thin">
+          <div className="flex flex-1 md:flex-none w-full md:w-1/2 md:shrink-0 flex-col min-h-0 bg-card">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:p-5">
               {/* Customer Selector (Shown for standard sales; for Khata sales, it is embedded directly inside Khata Ledger below) */}
               {!isKhataPayment && (
                 <div className="space-y-2">
@@ -369,7 +346,7 @@ export function BillingPaymentModal({
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                       <Banknote className="h-3.5 w-3.5" />
-                      Cash Tendered
+                      Cash received
                     </span>
                     {changeDue > 0 && (
                       <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-xs font-black text-white shadow-xs">
@@ -385,7 +362,7 @@ export function BillingPaymentModal({
                         key={amt}
                         type="button"
                         onClick={() => setCashTendered(amt)}
-                        className="rounded-lg border border-emerald-500/30 bg-card px-2.5 py-1 text-xs font-bold text-foreground hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                        className="min-h-11 rounded-lg border bg-card px-3 text-sm font-medium hover:bg-muted"
                       >
                         {formatCurrency(amt, userCurrency)}
                       </button>
@@ -402,7 +379,8 @@ export function BillingPaymentModal({
                       value={cashTendered}
                       onChange={(e) => setCashTendered(e.target.value === "" ? "" : Number(e.target.value))}
                       className="h-9 pl-9 pr-3 text-right font-mono text-sm font-bold bg-background rounded-lg border-emerald-500/30"
-                      placeholder="Amount given by customer"
+                      aria-label="Cash received"
+                      placeholder="Cash received"
                     />
                   </div>
                 </div>
@@ -470,6 +448,7 @@ export function BillingPaymentModal({
                     <p className="text-[10px] text-muted-foreground">Deferred payment recorded in customer khata balance</p>
                   </div>
                   <Switch
+                    aria-label="Mark as credit sale"
                     checked={isKhataPayment}
                     onCheckedChange={(c) => {
                       dispatch.setCreditSale(c);
@@ -484,10 +463,11 @@ export function BillingPaymentModal({
                 <div className="space-y-1.5">
                   <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                     <FileText className="h-3.5 w-3.5" />
-                    Sale Notes (Optional)
+                    Notes (optional)
                   </span>
                   <Input
-                    placeholder="e.g. Purchase order ref, delivery remark, etc."
+                    aria-label="Sale notes"
+                    placeholder="Add a note to this bill"
                     value={billing.notes || ""}
                     onChange={(e) => dispatch.setNotes(e.target.value)}
                     className="h-9 text-xs bg-muted/20 rounded-lg border-border"
@@ -496,15 +476,8 @@ export function BillingPaymentModal({
               </div>
             </div>
 
-            {/* Place Bill Action Button (Zero em dashes!) */}
-            <div className="shrink-0 p-4 border-t border-border/80 bg-card">
-              <Button
-                className={cn(
-                  "w-full h-14 gap-2.5 text-base font-bold text-white shadow-lg rounded-xl transition-all active:scale-[0.98] cursor-pointer",
-                  isKhataPayment && !billing.customerId
-                    ? "bg-amber-600 hover:bg-amber-700 shadow-amber-600/20"
-                    : "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20"
-                )}
+            <div className="shrink-0 border-t bg-card p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <Button className="h-auto min-h-12 w-full whitespace-normal py-2 text-base font-semibold"
                 onClick={() => {
                   if (outletMissing) {
                     toast.error("Your account has no outlets assigned. Please contact the administrator.");
@@ -527,12 +500,12 @@ export function BillingPaymentModal({
                 ) : isKhataPayment && !billing.customerId ? (
                   <>
                     <User className="h-5 w-5" />
-                    <span>Select Customer for Credit ({formatCurrency(total, userCurrency)})</span>
+                    <span>Select a customer for credit</span>
                   </>
                 ) : (
                   <>
                     <Printer className="h-5 w-5" />
-                    <span>Place Bill: {formatCurrency(total, userCurrency)}</span>
+                    <span>Complete bill · {formatCurrency(total, userCurrency)}</span>
                   </>
                 )}
               </Button>

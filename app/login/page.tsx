@@ -4,50 +4,19 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  AlertCircle,
-  Lock,
-  Eye,
-  EyeOff,
-  Mail,
-  Store,
-  User,
-  Phone,
-  Building,
-  KeyRound,
-  ShieldCheck,
-  Receipt,
-  Boxes,
-} from "lucide-react";
+import { ArrowLeft, CheckCircle2, AlertCircle, Lock, Eye, EyeOff, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-} from "@/components/ui/input-otp";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { useAuth } from "@/components/auth/auth-provider";
 import { getErrorMessage } from "@/lib/error";
 import { APP_ROUTES } from "@/lib/routes";
-import { cn } from "@/lib/utils";
 
 type LoginStep = "email" | "password" | "otp";
 
 export default function LoginPage() {
   const router = useRouter();
-  const {
-    loginWithEmail,
-    checkEmail,
-    register,
-    sendOtp,
-    verifyOtp,
-    forgotPassword,
-    resetPassword,
-  } = useAuth();
+  const { loginWithEmail, checkEmail, register, sendOtp, verifyOtp, forgotPassword, resetPassword } = useAuth();
 
   const [mode, setMode] = useState<"login" | "register" | "forgot" | "reset">("login");
   const [loginStep, setLoginStep] = useState<LoginStep>("email");
@@ -179,9 +148,7 @@ export default function LoginPage() {
 
     try {
       const clientTimezone =
-        typeof Intl !== "undefined"
-          ? Intl.DateTimeFormat().resolvedOptions().timeZone
-          : undefined;
+        typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
 
       const res = await register({
         name: form.name,
@@ -273,600 +240,516 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
-      <div className="mx-auto w-full max-w-5xl">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          
-          {/* ── LEFT COLUMN: BRAND & SYSTEM CAPABILITIES (DESKTOP) ─────── */}
-          <div className="hidden lg:flex lg:col-span-6 flex-col justify-between space-y-8 pr-4">
-            <div>
-              <Link href="/" className="inline-flex items-center gap-2.5 mb-6">
-                <Image
-                  src="/logo-desktop.webp"
-                  alt="MiniHisab"
-                  width={140}
-                  height={44}
-                  className="h-9 w-auto object-contain dark:hidden"
-                  priority
-                />
-                <Image
-                  src="/logo-desktop-dark.webp"
-                  alt="MiniHisab"
-                  width={140}
-                  height={44}
-                  className="h-9 w-auto object-contain hidden dark:block"
-                  priority
-                />
-              </Link>
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-muted px-3 py-6 sm:px-6">
+      <div className="w-full max-w-md">
+        <Link href="/" className="mx-auto mb-6 flex min-h-11 w-fit items-center" aria-label="Mini Hisab home">
+          <Image
+            src="/logo-desktop.webp"
+            alt="Mini Hisab"
+            width={140}
+            height={44}
+            priority
+            className="h-10 w-auto dark:hidden"
+          />
+          <Image
+            src="/logo-desktop-dark.webp"
+            alt="Mini Hisab"
+            width={140}
+            height={44}
+            priority
+            className="hidden h-10 w-auto dark:block"
+          />
+        </Link>
+        <section className="rounded-xl border bg-card p-4 sm:p-7">
+          {(mode === "login" || mode === "register") && (
+            <div className="mb-6 flex gap-1 rounded-xl bg-muted p-1">
+              {(["login", "register"] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  aria-pressed={mode === tab}
+                  onClick={() => {
+                    if (mode === tab) return;
+                    setMode(tab);
+                    setLoginStep("email");
+                    setError(null);
+                    setSuccess(null);
+                  }}
+                  className="min-h-11 flex-1 rounded-lg text-sm font-medium text-muted-foreground aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-xs"
+                >
+                  {tab === "login" ? "Sign in" : "Create store"}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="mb-5">
+            <h1 className="text-xl font-semibold tracking-tight">
+              {mode === "login" &&
+                (loginStep === "otp"
+                  ? "Enter your code"
+                  : loginStep === "password"
+                    ? "Enter your password"
+                    : "Sign in to your store")}
+              {mode === "register" && "Set up your store"}
+              {mode === "forgot" && "Reset your password"}
+              {mode === "reset" && "Create a new password"}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {mode === "login" &&
+                loginStep === "email" &&
+                "Use your email to continue with a password or a one-time code."}
+              {mode === "login" && loginStep === "otp" && "Check your email for a six-digit code."}
+              {mode === "register" && "Start your trial with your name, store name and email."}
+              {mode === "forgot" && "We’ll send a reset code to your registered email."}
+              {mode === "reset" && "Enter the code from your email and choose a new password."}
+            </p>
+          </div>
 
-              <h1 className="font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-                Billing, stock control, and GST for retail and wholesale.
-              </h1>
-
-              <p className="mt-4 text-sm text-muted-foreground leading-relaxed">
-                Log in to access your counter registers, master carton inventory, customer khata credit ledgers, and tax reports.
+          {/* Alert Banners */}
+          {success && (
+            <div className="mb-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 flex items-start gap-2 text-emerald-700 dark:text-emerald-400">
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+              <p role="status" className="text-sm">
+                {success}
               </p>
             </div>
+          )}
 
-            {/* Visual Hardware Preview Card */}
-            <div className="relative aspect-[16/10] w-full rounded-xl border border-border bg-card shadow-xs overflow-hidden">
-              <Image
-                src="/features/billing.webp"
-                alt="MiniHisab POS billing counter hardware"
-                fill
-                sizes="50vw"
-                className="object-cover"
-                priority
-              />
-              <div className="absolute bottom-2 left-2 right-2 rounded-lg border border-border/80 bg-background/90 px-3 py-1.5 backdrop-blur-xs flex items-center justify-between text-xs">
-                <span className="font-semibold text-foreground">Main Counter Register</span>
-                <span className="text-emerald-600 dark:text-emerald-400 font-mono text-[11px] font-semibold flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> Scanner Ready
-                </span>
-              </div>
+          {error && (
+            <div className="mb-4 rounded-lg bg-red-500/10 border border-red-500/20 p-3 flex items-start gap-2 text-red-700 dark:text-red-400">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <p role="alert" className="text-sm">
+                {error}
+              </p>
             </div>
+          )}
 
-            {/* Operational Value Checklist */}
-            <div className="space-y-2.5 text-xs text-muted-foreground border-t border-border/70 pt-6">
-              <div className="flex items-center gap-2">
-                <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span className="text-foreground font-medium">ESC/POS 58mm &amp; 80mm</span>
-                <span>Direct thermal receipt printing</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span className="text-foreground font-medium">Unit &amp; Carton Tracking</span>
-                <span>Master cartons and retail units</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Check className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span className="text-foreground font-medium">30-Day Credit Ledgers</span>
-                <span>Customer Khata &amp; WhatsApp reminders</span>
-              </div>
-            </div>
-          </div>
-
-          {/* ── RIGHT COLUMN: AUTHENTICATION FORM CARD ──────────────────── */}
-          <div className="lg:col-span-6 w-full max-w-md mx-auto">
-            <div className="rounded-xl border border-border bg-card p-6 sm:p-8 shadow-xs">
-              
-              {/* Mobile Brand Header */}
-              <div className="lg:hidden text-center mb-6">
-                <Link href="/" className="inline-flex justify-center mb-3">
-                  <Image
-                    src="/logo-mobile.webp"
-                    alt="MiniHisab"
-                    width={48}
-                    height={48}
-                    className="h-12 w-12 object-contain dark:hidden"
-                    priority
-                  />
-                  <Image
-                    src="/logo-mobile-dark.webp"
-                    alt="MiniHisab"
-                    width={48}
-                    height={48}
-                    className="h-12 w-12 object-contain hidden dark:block"
-                    priority
-                  />
-                </Link>
-                <h2 className="font-heading text-xl font-bold text-foreground">MiniHisab</h2>
-                <p className="text-xs text-muted-foreground mt-1">Retail &amp; Wholesale Operations</p>
-              </div>
-
-              {/* Mode Switcher Tabs (Sign In vs Create Store) */}
-              {(mode === "login" || mode === "register") && (
-                <div className="flex rounded-lg border border-border bg-muted/40 p-1 gap-1 mb-6">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode("login");
-                      setLoginStep("email");
-                      setError(null);
-                      setSuccess(null);
-                    }}
-                    className={cn(
-                      "flex-1 min-h-[40px] text-xs font-semibold rounded-md transition-colors",
-                      mode === "login"
-                        ? "bg-card text-foreground shadow-xs border border-border/80"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Sign In
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode("register");
-                      setError(null);
-                      setSuccess(null);
-                    }}
-                    className={cn(
-                      "flex-1 min-h-[40px] text-xs font-semibold rounded-md transition-colors",
-                      mode === "register"
-                        ? "bg-card text-foreground shadow-xs border border-border/80"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    Create Store
-                  </button>
-                </div>
-              )}
-
-              {/* Form Title & Context */}
-              <div className="mb-5">
-                <h2 className="font-heading text-lg font-bold text-foreground">
-                  {mode === "login" && "Access your account"}
-                  {mode === "register" && "Set up your business store"}
-                  {mode === "forgot" && "Reset your password"}
-                  {mode === "reset" && "Create a new password"}
-                </h2>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {mode === "login" && "Enter your email to sign in via password or one-time code."}
-                  {mode === "register" && "Start your store trial. No credit card required."}
-                  {mode === "forgot" && "Enter your registered email to receive a password reset code."}
-                  {mode === "reset" && "Enter the reset code sent to your email and your new password."}
-                </p>
-              </div>
-
-              {/* Alert Banners */}
-              {success && (
-                <div className="mb-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 flex items-start gap-2 text-emerald-700 dark:text-emerald-400">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
-                  <p className="text-xs font-medium leading-relaxed">{success}</p>
-                </div>
-              )}
-
-              {error && (
-                <div className="mb-4 rounded-lg bg-red-500/10 border border-red-500/20 p-3 flex items-start gap-2 text-red-700 dark:text-red-400">
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <p className="text-xs font-medium leading-relaxed">{error}</p>
-                </div>
-              )}
-
-              {/* Form Body */}
-              <form
-                onSubmit={
-                  mode === "register"
-                    ? handleRegisterSubmit
-                    : mode === "forgot"
-                    ? handleForgotSubmit
-                    : mode === "reset"
+          {/* Form Body */}
+          <form
+            onSubmit={
+              mode === "register"
+                ? handleRegisterSubmit
+                : mode === "forgot"
+                  ? handleForgotSubmit
+                  : mode === "reset"
                     ? handleResetSubmit
                     : mode === "login" && loginStep === "email"
-                    ? handleEmailCheckSubmit
-                    : handleLoginSubmit
-                }
-                className="space-y-4"
-              >
-                {/* ── REGISTER FORM FIELDS ────────────────────────────── */}
-                {mode === "register" && (
-                  <div className="space-y-3.5">
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                        Owner Name <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <User className="h-4 w-4 absolute left-3 top-3.5 text-muted-foreground" />
-                        <Input
-                          required
-                          value={form.name}
-                          onChange={(e) => handleChange("name", e.target.value)}
-                          placeholder="e.g. Ramesh Patel"
-                          className="h-11 pl-9 text-sm rounded-md"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                        Business Name <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Store className="h-4 w-4 absolute left-3 top-3.5 text-muted-foreground" />
-                        <Input
-                          required
-                          value={form.businessName}
-                          onChange={(e) => handleChange("businessName", e.target.value)}
-                          placeholder="e.g. Balaji Trading Co."
-                          className="h-11 pl-9 text-sm rounded-md"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                        Initial Outlet Name (Optional)
-                      </label>
-                      <div className="relative">
-                        <Building className="h-4 w-4 absolute left-3 top-3.5 text-muted-foreground" />
-                        <Input
-                          value={form.outletName}
-                          onChange={(e) => handleChange("outletName", e.target.value)}
-                          placeholder="e.g. Main Counter / Central Godown"
-                          className="h-11 pl-9 text-sm rounded-md"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                        Business Email <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Mail className="h-4 w-4 absolute left-3 top-3.5 text-muted-foreground" />
-                        <Input
-                          required
-                          type="email"
-                          value={form.email}
-                          onChange={(e) => handleChange("email", e.target.value)}
-                          placeholder="name@business.com"
-                          className="h-11 pl-9 text-sm rounded-md"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                        Phone Number (Optional)
-                      </label>
-                      <div className="relative">
-                        <Phone className="h-4 w-4 absolute left-3 top-3.5 text-muted-foreground" />
-                        <Input
-                          type="tel"
-                          value={form.phone}
-                          onChange={(e) => handleChange("phone", e.target.value)}
-                          placeholder="98765 43210"
-                          className="h-11 pl-9 text-sm rounded-md"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                        Partner Referral Code (Optional)
-                      </label>
+                      ? handleEmailCheckSubmit
+                      : handleLoginSubmit
+            }
+            className="space-y-4"
+          >
+            {mode === "register" && (
+              <div className="space-y-4">
+                <label className="block text-sm font-medium">
+                  Your name
+                  <Input
+                    className="mt-1.5 h-11"
+                    autoComplete="name"
+                    required
+                    value={form.name}
+                    onChange={(e) => handleChange("name", e.target.value)}
+                  />
+                </label>
+                <label className="block text-sm font-medium">
+                  Store name
+                  <Input
+                    className="mt-1.5 h-11"
+                    autoComplete="organization"
+                    required
+                    value={form.businessName}
+                    onChange={(e) => handleChange("businessName", e.target.value)}
+                  />
+                </label>
+                <label className="block text-sm font-medium">
+                  Email
+                  <Input
+                    type="email"
+                    className="mt-1.5 h-11"
+                    autoComplete="email"
+                    required
+                    value={form.email}
+                    onChange={(e) => handleChange("email", e.target.value)}
+                  />
+                </label>
+                <details
+                  className="text-sm"
+                  open={Boolean(form.agentCode || form.phone || form.outletName) || undefined}
+                >
+                  <summary className="min-h-11 py-3 font-medium text-primary">
+                    Outlet, phone and referral code (optional)
+                  </summary>
+                  <div className="space-y-4 pt-1">
+                    <label className="block font-medium">
+                      Outlet name
                       <Input
+                        className="mt-1.5 h-11"
+                        value={form.outletName}
+                        onChange={(e) => handleChange("outletName", e.target.value)}
+                      />
+                    </label>
+                    <label className="block font-medium">
+                      Phone number
+                      <Input
+                        type="tel"
+                        autoComplete="tel"
+                        className="mt-1.5 h-11"
+                        value={form.phone}
+                        onChange={(e) => handleChange("phone", e.target.value)}
+                      />
+                    </label>
+                    <label className="block font-medium">
+                      Referral code
+                      <Input
+                        className="mt-1.5 h-11"
                         value={form.agentCode}
                         onChange={(e) => handleChange("agentCode", e.target.value)}
-                        placeholder="e.g. AGT-1002"
-                        className="h-11 text-sm rounded-md font-mono"
                       />
-                    </div>
+                    </label>
                   </div>
-                )}
+                </details>
+              </div>
+            )}
 
-                {/* ── LOGIN: STEP 1 (EMAIL) ───────────────────────────── */}
-                {mode === "login" && loginStep === "email" && (
-                  <div className="space-y-3.5">
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                        Email Address <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Mail className="h-4 w-4 absolute left-3 top-3.5 text-muted-foreground" />
-                        <Input
-                          required
-                          type="email"
-                          value={form.email}
-                          onChange={(e) => handleChange("email", e.target.value)}
-                          placeholder="you@company.com"
-                          className="h-11 pl-9 text-sm rounded-md"
-                          autoFocus
-                        />
-                      </div>
-                    </div>
+            {/* ── LOGIN: STEP 1 (EMAIL) ───────────────────────────── */}
+            {mode === "login" && loginStep === "email" && (
+              <div className="space-y-3.5">
+                <div>
+                  <label htmlFor="login-email" className="mb-1.5 block text-sm font-medium text-foreground">
+                    Email Address <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Mail className="h-4 w-4 absolute left-3 top-3.5 text-muted-foreground" />
+                    <Input
+                      required
+                      type="email"
+                      id="login-email"
+                      autoComplete="email"
+                      value={form.email}
+                      onChange={(e) => handleChange("email", e.target.value)}
+                      placeholder="you@company.com"
+                      className="h-11 pl-9 text-sm rounded-md"
+                      autoFocus
+                    />
                   </div>
-                )}
+                </div>
+              </div>
+            )}
 
-                {/* ── LOGIN: STEP 2 (PASSWORD) ────────────────────────── */}
-                {mode === "login" && loginStep === "password" && (
-                  <div className="space-y-3.5">
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
-                      <div className="flex items-center gap-2 truncate">
-                        <Mail className="h-3.5 w-3.5 text-primary shrink-0" />
-                        <span className="font-semibold text-foreground truncate">{form.email}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setLoginStep("email")}
-                        className="text-xs text-primary hover:underline shrink-0 font-medium"
-                      >
-                        Change
-                      </button>
-                    </div>
-
-                    <div>
-                      <div className="flex justify-between items-center mb-1.5">
-                        <label className="block text-xs font-semibold text-foreground">
-                          Password <span className="text-red-500">*</span>
-                        </label>
-                        <div className="flex items-center gap-2 text-xs">
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              setLoading(true);
-                              setError(null);
-                              setSuccess(null);
-                              try {
-                                await sendOtp(form.email);
-                                setSuccess("Verification code sent to your email.");
-                                setLoginStep("otp");
-                              } catch (e) {
-                                setError(getErrorMessage(e, "Failed to send code"));
-                              } finally {
-                                setLoading(false);
-                              }
-                            }}
-                            className="text-primary hover:underline font-medium"
-                          >
-                            Sign in with OTP
-                          </button>
-                          <span className="text-muted-foreground">•</span>
-                          <button
-                            type="button"
-                            onClick={() => setMode("forgot")}
-                            className="text-primary hover:underline font-medium"
-                          >
-                            Forgot?
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="relative">
-                        <Lock className="h-4 w-4 absolute left-3 top-3.5 text-muted-foreground" />
-                        <Input
-                          required
-                          type={showPassword ? "text" : "password"}
-                          value={form.password}
-                          onChange={(e) => handleChange("password", e.target.value)}
-                          placeholder="Enter your password"
-                          className="h-11 pl-9 pr-10 text-sm rounded-md"
-                          autoFocus
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          className="absolute right-3 top-3.5 text-muted-foreground hover:text-foreground transition-colors p-0.5 cursor-pointer focus:outline-hidden"
-                          tabIndex={-1}
-                          aria-label={showPassword ? "Hide password" : "Show password"}
-                        >
-                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                    </div>
+            {/* ── LOGIN: STEP 2 (PASSWORD) ────────────────────────── */}
+            {mode === "login" && loginStep === "password" && (
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+                  <div className="flex items-center gap-2 truncate">
+                    <Mail className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span className="font-semibold text-foreground truncate">{form.email}</span>
                   </div>
-                )}
-
-                {/* ── LOGIN: STEP 2 (OTP CODE) ────────────────────────── */}
-                {mode === "login" && loginStep === "otp" && (
-                  <div className="space-y-3.5">
-                    <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
-                      <div className="flex items-center gap-2 truncate">
-                        <Mail className="h-3.5 w-3.5 text-primary shrink-0" />
-                        <span className="font-semibold text-foreground truncate">{form.email}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setLoginStep("email")}
-                        className="text-xs text-primary hover:underline shrink-0 font-medium"
-                      >
-                        Change
-                      </button>
-                    </div>
-
-                    <div>
-                      <div className="flex justify-between items-center mb-2">
-                        <label className="block text-xs font-semibold text-foreground">
-                          6-Digit Code <span className="text-red-500">*</span>
-                        </label>
-                        <button
-                          type="button"
-                          onClick={handleSendOtp}
-                          disabled={loading}
-                          className="text-xs text-primary hover:underline font-medium"
-                        >
-                          Resend Code
-                        </button>
-                      </div>
-
-                      <div className="flex justify-center py-1">
-                        <InputOTP
-                          maxLength={6}
-                          value={form.code}
-                          onChange={(value) => setForm((prev) => ({ ...prev, code: value }))}
-                        >
-                          <InputOTPGroup className="gap-1.5 sm:gap-2">
-                            <InputOTPSlot index={0} className="w-10 sm:w-11 h-12 text-base font-bold rounded-md" />
-                            <InputOTPSlot index={1} className="w-10 sm:w-11 h-12 text-base font-bold rounded-md" />
-                            <InputOTPSlot index={2} className="w-10 sm:w-11 h-12 text-base font-bold rounded-md" />
-                            <InputOTPSlot index={3} className="w-10 sm:w-11 h-12 text-base font-bold rounded-md" />
-                            <InputOTPSlot index={4} className="w-10 sm:w-11 h-12 text-base font-bold rounded-md" />
-                            <InputOTPSlot index={5} className="w-10 sm:w-11 h-12 text-base font-bold rounded-md" />
-                          </InputOTPGroup>
-                        </InputOTP>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* ── FORGOT PASSWORD FORM ────────────────────────────── */}
-                {mode === "forgot" && (
-                  <div className="space-y-3.5">
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                        Account Email <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Mail className="h-4 w-4 absolute left-3 top-3.5 text-muted-foreground" />
-                        <Input
-                          required
-                          type="email"
-                          value={form.email}
-                          onChange={(e) => handleChange("email", e.target.value)}
-                          placeholder="you@company.com"
-                          className="h-11 pl-9 text-sm rounded-md"
-                          autoFocus
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* ── RESET PASSWORD FORM ─────────────────────────────── */}
-                {mode === "reset" && (
-                  <div className="space-y-3.5">
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                        Account Email <span className="text-red-500">*</span>
-                      </label>
-                      <Input
-                        required
-                        type="email"
-                        value={form.email}
-                        onChange={(e) => handleChange("email", e.target.value)}
-                        placeholder="you@company.com"
-                        className="h-11 text-sm rounded-md"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                        Reset Code from Email <span className="text-red-500">*</span>
-                      </label>
-                      <Input
-                        required
-                        value={form.code}
-                        onChange={(e) => handleChange("code", e.target.value)}
-                        placeholder="e.g. 123456"
-                        className="h-11 text-sm rounded-md font-mono tracking-widest text-center"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                        New Password <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Input
-                          required
-                          type={showPassword ? "text" : "password"}
-                          value={form.password}
-                          onChange={(e) => handleChange("password", e.target.value)}
-                          placeholder="At least 6 characters"
-                          className="h-11 pr-10 text-sm rounded-md"
-                          minLength={6}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          className="absolute right-3 top-3.5 text-muted-foreground hover:text-foreground transition-colors p-0.5 cursor-pointer focus:outline-hidden"
-                          tabIndex={-1}
-                          aria-label={showPassword ? "Hide password" : "Show password"}
-                        >
-                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-foreground">
-                        Confirm New Password <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Input
-                          required
-                          type={showConfirmPassword ? "text" : "password"}
-                          value={form.confirmPassword}
-                          onChange={(e) => handleChange("confirmPassword", e.target.value)}
-                          placeholder="Re-enter your password"
-                          className="h-11 pr-10 text-sm rounded-md"
-                          minLength={6}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowConfirmPassword((prev) => !prev)}
-                          className="absolute right-3 top-3.5 text-muted-foreground hover:text-foreground transition-colors p-0.5 cursor-pointer focus:outline-hidden"
-                          tabIndex={-1}
-                          aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                        >
-                          {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Submit Button */}
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full h-11 text-sm font-semibold rounded-md shadow-xs mt-2"
-                >
-                  {loading
-                    ? "Processing..."
-                    : mode === "login" && loginStep === "email"
-                    ? "Continue with Email"
-                    : mode === "login"
-                    ? "Sign In to Dashboard"
-                    : mode === "register"
-                    ? "Create Store Account"
-                    : mode === "forgot"
-                    ? "Send Reset Code"
-                    : "Update Password"}
-                </Button>
-
-                {/* Back to sign in link */}
-                {(mode === "forgot" || mode === "reset") && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setMode("login");
-                      setLoginStep("email");
-                      setError(null);
-                      setSuccess(null);
-                    }}
-                    className="w-full min-h-[44px] flex items-center justify-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                    onClick={() => setLoginStep("email")}
+                    className="min-h-11 text-xs text-primary hover:underline shrink-0 font-medium"
                   >
-                    <ArrowLeft className="h-3.5 w-3.5" /> Back to Sign In
+                    Change
                   </button>
-                )}
-              </form>
+                </div>
 
-              {/* Security & Support Footer */}
-              <div className="mt-6 pt-5 border-t border-border/70 flex items-center justify-between text-[11px] text-muted-foreground">
-                <span className="flex items-center gap-1">
-                  <ShieldCheck className="h-3.5 w-3.5 text-primary" /> Encrypted Session
-                </span>
-                <Link href="/" className="hover:text-foreground transition-colors">
-                  Back to MiniHisab Home
-                </Link>
+                <div>
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2">
+                    <label htmlFor="login-password" className="block text-sm font-medium text-foreground">
+                      Password <span className="text-red-500">*</span>
+                    </label>
+                    <div className="flex items-center gap-2 text-xs">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setLoading(true);
+                          setError(null);
+                          setSuccess(null);
+                          try {
+                            await sendOtp(form.email);
+                            setSuccess("Verification code sent to your email.");
+                            setLoginStep("otp");
+                          } catch (e) {
+                            setError(getErrorMessage(e, "Failed to send code"));
+                          } finally {
+                            setLoading(false);
+                          }
+                        }}
+                        className="min-h-11 text-primary hover:underline font-medium"
+                      >
+                        Email a code
+                      </button>
+                      <span className="text-muted-foreground">•</span>
+                      <button
+                        type="button"
+                        onClick={() => setMode("forgot")}
+                        className="min-h-11 text-primary hover:underline font-medium"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="relative">
+                    <Lock className="h-4 w-4 absolute left-3 top-3.5 text-muted-foreground" />
+                    <Input
+                      required
+                      type={showPassword ? "text" : "password"}
+                      id="login-password"
+                      autoComplete="current-password"
+                      value={form.password}
+                      onChange={(e) => handleChange("password", e.target.value)}
+                      placeholder="Enter your password"
+                      className="h-11 pl-9 pr-10 text-sm rounded-md"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground hover:text-foreground"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            )}
 
-        </div>
+            {/* ── LOGIN: STEP 2 (OTP CODE) ────────────────────────── */}
+            {mode === "login" && loginStep === "otp" && (
+              <div className="space-y-3.5">
+                <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs">
+                  <div className="flex items-center gap-2 truncate">
+                    <Mail className="h-3.5 w-3.5 text-primary shrink-0" />
+                    <span className="font-semibold text-foreground truncate">{form.email}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setLoginStep("email")}
+                    className="min-h-11 text-xs text-primary hover:underline shrink-0 font-medium"
+                  >
+                    Change
+                  </button>
+                </div>
+
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <label htmlFor="login-code" className="block text-sm font-medium text-foreground">
+                      6-Digit Code <span className="text-red-500">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleSendOtp}
+                      disabled={loading}
+                      className="min-h-11 text-xs text-primary hover:underline font-medium"
+                    >
+                      Resend Code
+                    </button>
+                  </div>
+
+                  <div className="flex justify-center py-1">
+                    <InputOTP
+                      maxLength={6}
+                      id="login-code"
+                      autoComplete="one-time-code"
+                      value={form.code}
+                      onChange={(value) => setForm((prev) => ({ ...prev, code: value }))}
+                    >
+                      <InputOTPGroup className="gap-1.5 sm:gap-2">
+                        <InputOTPSlot
+                          index={0}
+                          className="w-8 min-[370px]:w-10 sm:w-11 h-12 text-base font-bold rounded-md"
+                        />
+                        <InputOTPSlot
+                          index={1}
+                          className="w-8 min-[370px]:w-10 sm:w-11 h-12 text-base font-bold rounded-md"
+                        />
+                        <InputOTPSlot
+                          index={2}
+                          className="w-8 min-[370px]:w-10 sm:w-11 h-12 text-base font-bold rounded-md"
+                        />
+                        <InputOTPSlot
+                          index={3}
+                          className="w-8 min-[370px]:w-10 sm:w-11 h-12 text-base font-bold rounded-md"
+                        />
+                        <InputOTPSlot
+                          index={4}
+                          className="w-8 min-[370px]:w-10 sm:w-11 h-12 text-base font-bold rounded-md"
+                        />
+                        <InputOTPSlot
+                          index={5}
+                          className="w-8 min-[370px]:w-10 sm:w-11 h-12 text-base font-bold rounded-md"
+                        />
+                      </InputOTPGroup>
+                    </InputOTP>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── FORGOT PASSWORD FORM ────────────────────────────── */}
+            {mode === "forgot" && (
+              <div className="space-y-3.5">
+                <div>
+                  <label htmlFor="login-email" className="mb-1.5 block text-sm font-medium text-foreground">
+                    Account Email <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Mail className="h-4 w-4 absolute left-3 top-3.5 text-muted-foreground" />
+                    <Input
+                      required
+                      type="email"
+                      id="login-email"
+                      autoComplete="email"
+                      value={form.email}
+                      onChange={(e) => handleChange("email", e.target.value)}
+                      placeholder="you@company.com"
+                      className="h-11 pl-9 text-sm rounded-md"
+                      autoFocus
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── RESET PASSWORD FORM ─────────────────────────────── */}
+            {mode === "reset" && (
+              <div className="space-y-3.5">
+                <div>
+                  <label htmlFor="login-email" className="mb-1.5 block text-sm font-medium text-foreground">
+                    Account Email <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    required
+                    type="email"
+                    id="login-email"
+                    autoComplete="email"
+                    value={form.email}
+                    onChange={(e) => handleChange("email", e.target.value)}
+                    placeholder="you@company.com"
+                    className="h-11 text-sm rounded-md"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="login-code" className="mb-1.5 block text-sm font-medium text-foreground">
+                    Reset Code from Email <span className="text-red-500">*</span>
+                  </label>
+                  <Input
+                    required
+                    id="login-code"
+                    autoComplete="one-time-code"
+                    value={form.code}
+                    onChange={(e) => handleChange("code", e.target.value)}
+                    placeholder="e.g. 123456"
+                    className="h-11 text-sm rounded-md font-mono tracking-widest text-center"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="login-password" className="mb-1.5 block text-sm font-medium text-foreground">
+                    New Password <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Input
+                      required
+                      type={showPassword ? "text" : "password"}
+                      id="login-password"
+                      autoComplete="new-password"
+                      value={form.password}
+                      onChange={(e) => handleChange("password", e.target.value)}
+                      placeholder="At least 6 characters"
+                      className="h-11 pr-10 text-sm rounded-md"
+                      minLength={6}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground hover:text-foreground"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="login-confirmPassword"
+                    className="mb-1.5 block text-sm font-medium text-foreground"
+                  >
+                    Confirm New Password <span className="text-red-500">*</span>
+                  </label>
+                  <div className="relative">
+                    <Input
+                      required
+                      type={showConfirmPassword ? "text" : "password"}
+                      id="login-confirmPassword"
+                      autoComplete="new-password"
+                      value={form.confirmPassword}
+                      onChange={(e) => handleChange("confirmPassword", e.target.value)}
+                      placeholder="Re-enter your password"
+                      className="h-11 pr-10 text-sm rounded-md"
+                      minLength={6}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground hover:text-foreground"
+                      aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                    >
+                      {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Submit Button */}
+            <Button
+              type="submit"
+              disabled={loading}
+              className="w-full h-11 text-sm font-semibold rounded-md shadow-xs mt-2"
+            >
+              {loading
+                ? "Processing..."
+                : mode === "login" && loginStep === "email"
+                  ? "Continue"
+                  : mode === "login"
+                    ? "Sign in"
+                    : mode === "register"
+                      ? "Create store"
+                      : mode === "forgot"
+                        ? "Send Reset Code"
+                        : "Update Password"}
+            </Button>
+
+            {/* Back to sign in link */}
+            {(mode === "forgot" || mode === "reset") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("login");
+                  setLoginStep("email");
+                  setError(null);
+                  setSuccess(null);
+                }}
+                className="w-full min-h-[44px] flex items-center justify-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> Back to Sign In
+              </button>
+            )}
+          </form>
+        </section>
+        <Link
+          href="/"
+          className="mx-auto mt-3 flex min-h-11 w-fit items-center gap-2 text-sm text-muted-foreground hover:text-primary"
+        >
+          <ArrowLeft className="size-4" />
+          Back to Mini Hisab
+        </Link>
       </div>
-    </div>
+    </main>
   );
 }

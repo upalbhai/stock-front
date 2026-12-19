@@ -43,7 +43,7 @@ function NavigationLoaderInner() {
     finishProgress();
   }, [pathname, searchParams, finishProgress]);
 
-  // Intercept clicks on local <a> anchor links + programmatic history navigation (router.push/replace)
+  // Start progress on local link clicks. Next.js owns the history methods.
   React.useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       // Ignore modified clicks or secondary button clicks
@@ -76,54 +76,10 @@ function NavigationLoaderInner() {
       }
     };
 
-    // Also intercept programmatic router.push and router.replace
-    const originalPushState = window.history.pushState;
-    const originalReplaceState = window.history.replaceState;
-
-    window.history.pushState = function (...args) {
-      const url = args[2];
-      if (url && typeof url === "string") {
-        try {
-          const targetUrl = new URL(url, window.location.href);
-          if (
-            targetUrl.origin === window.location.origin &&
-            (targetUrl.pathname !== window.location.pathname ||
-              targetUrl.search !== window.location.search)
-          ) {
-            startProgress();
-          }
-        } catch {
-          // Ignore
-        }
-      }
-      return originalPushState.apply(this, args);
-    };
-
-    window.history.replaceState = function (...args) {
-      const url = args[2];
-      if (url && typeof url === "string") {
-        try {
-          const targetUrl = new URL(url, window.location.href);
-          if (
-            targetUrl.origin === window.location.origin &&
-            (targetUrl.pathname !== window.location.pathname ||
-              targetUrl.search !== window.location.search)
-          ) {
-            startProgress();
-          }
-        } catch {
-          // Ignore
-        }
-      }
-      return originalReplaceState.apply(this, args);
-    };
-
+    // Next.js writes history while committing a route. Updating state there restarts a completed navigation.
     document.addEventListener("click", handleClick, { capture: true });
-
     return () => {
       document.removeEventListener("click", handleClick, { capture: true });
-      window.history.pushState = originalPushState;
-      window.history.replaceState = originalReplaceState;
       if (timerRef.current) clearInterval(timerRef.current);
       if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
     };

@@ -1,29 +1,14 @@
 "use client";
+import { OptionGroup } from "@/components/ui/option-group";
+import { RecordHeader, RecordSummary } from "@/components/ui/record-header";
+import { DatePeriod } from "@/components/ui/date-period";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Plus,
-  Ban,
-  DollarSign,
-  TrendingDown,
-  Calendar,
-  Building2,
-  User,
-  CheckCircle2,
-  AlertTriangle,
-  AlertCircle,
-  RefreshCw,
-  Sparkles,
-  Receipt,
-  FileText,
-  Tag,
-} from "lucide-react";
+import { Plus, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { DataTable } from "@/components/ui/data-table";
@@ -35,8 +20,6 @@ import type { Expense } from "@/lib/types";
 import toast from "react-hot-toast";
 import { getErrorMessage } from "@/lib/error";
 import { useQueryStates, parseAsString, parseAsInteger, parseAsStringEnum } from "nuqs";
-import { JollyDateRangePicker } from "@/components/ui/jolly-date-picker";
-import { parseDate } from "@internationalized/date";
 import { cn } from "@/lib/utils";
 
 const CATEGORIES = [
@@ -99,17 +82,8 @@ export default function ExpensesPage() {
     outletId: outletId ?? "",
   });
 
-  const { data, isLoading, refetch } = useQuery({
-    queryKey: [
-      "expenses",
-      outletId,
-      query.category,
-      query.status,
-      query.page,
-      query.limit,
-      query.from,
-      query.to,
-    ],
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["expenses", outletId, query.category, query.status, query.page, query.limit, query.from, query.to],
     queryFn: () =>
       expenseService.getExpenses(token, {
         outletId: outletId ?? undefined,
@@ -141,8 +115,7 @@ export default function ExpensesPage() {
   });
 
   const voidMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      expenseService.voidExpense(id, reason, token),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => expenseService.voidExpense(id, reason, token),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["expenses"] });
       setVoidTarget(null);
@@ -155,14 +128,8 @@ export default function ExpensesPage() {
   const expenses = React.useMemo(() => data?.expenses ?? [], [data?.expenses]);
   const totalAmount = data?.totalAmount ?? 0;
 
-  const activeExpenses = React.useMemo(
-    () => expenses.filter((e) => e.status !== "voided"),
-    [expenses]
-  );
-  const voidedExpenses = React.useMemo(
-    () => expenses.filter((e) => e.status === "voided"),
-    [expenses]
-  );
+  const activeExpenses = React.useMemo(() => expenses.filter((e) => e.status !== "voided"), [expenses]);
+  const voidedExpenses = React.useMemo(() => expenses.filter((e) => e.status === "voided"), [expenses]);
 
   const categoryTotals = React.useMemo(() => {
     return activeExpenses.reduce(
@@ -170,7 +137,7 @@ export default function ExpensesPage() {
         acc[e.category] = (acc[e.category] ?? 0) + e.amount;
         return acc;
       },
-      {} as Record<string, number>
+      {} as Record<string, number>,
     );
   }, [activeExpenses]);
 
@@ -182,140 +149,37 @@ export default function ExpensesPage() {
   }, [categoryTotals]);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Operating Expenses</h1>
-            <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-xs">
-              Overheads
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Track store overhead, utility payments, vendor disbursements, and petty cash.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <JollyDateRangePicker
-            label="Filter Date"
-            value={
-              query.from && query.to
-                ? {
-                  start: parseDate(query.from.split("T")[0]),
-                  end: parseDate(query.to.split("T")[0]),
-                }
-                : null
-            }
-            onChange={(val) => {
-              if (val) {
-                setQuery({
-                  from: val.start.toString() + "T00:00:00.000Z",
-                  to: val.end.toString() + "T23:59:59.999Z",
-                  page: 1,
-                });
-              } else {
-                setQuery({ from: "", to: "", page: 1 });
-              }
-            }}
-          />
-
-          {canCreateExpense && (
-            <Button
-              id="add-expense-btn"
-              onClick={() => setShowModal(true)}
-              className="h-10 px-4 text-xs font-semibold gap-1.5 shadow-xs cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Add Expense</span>
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Total Expenses
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {formatCurrency(totalAmount, currency)}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Active overheads in period
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-500/20">
-              <TrendingDown className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Active Entries
-              </p>
-              <p className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight mt-1 truncate">
-                {activeExpenses.length} Records
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Recorded operational costs
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Voided Entries
-              </p>
-              <p className={cn("text-xl font-extrabold tracking-tight mt-1 truncate", voidedExpenses.length > 0 ? "text-amber-600" : "text-foreground")}>
-                {voidedExpenses.length} Voided
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Excluded from store totals
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-muted/60 text-muted-foreground flex items-center justify-center shrink-0 border border-border/60">
-              <Ban className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Top Spending Head
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate capitalize">
-                {topCategory ? topCategory[0] : "None"}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {topCategory ? formatCurrency(topCategory[1], currency) : "No expenses yet"}
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/20">
-              <Building2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Main Table */}
+    <div className="space-y-4">
+      <RecordHeader title="Expenses" count={data?.total}>
+        <DatePeriod
+          label="Expense dates"
+          from={query.from}
+          to={query.to}
+          onChange={(from, to) => setQuery({ from, to, page: 1 })}
+        />
+        {canCreateExpense && (
+          <Button id="add-expense-btn" onClick={() => setShowModal(true)}>
+            <Plus />
+            Add expense
+          </Button>
+        )}
+      </RecordHeader>
+      {data && (
+        <RecordSummary
+          items={[
+            ["Total expenses", formatCurrency(totalAmount, currency)],
+            ["Active on page", activeExpenses.length],
+            ["Voided on page", voidedExpenses.length],
+            [
+              "Top category on page",
+              topCategory ? topCategory[0] + " · " + formatCurrency(topCategory[1], currency) : "None",
+            ],
+          ]}
+        />
+      )}
       <DataTable
         isLoading={isLoading}
+        error={isError}
         data={expenses}
         keyExtractor={(e) => e._id}
         totalItems={data?.total ?? expenses.length}
@@ -325,44 +189,27 @@ export default function ExpensesPage() {
         onLimitChange={(size) => setQuery({ limit: size, page: 1 })}
         onRefetch={() => refetch()}
         emptyStateText="No expenses recorded yet in this date range."
+        hasActiveFilters={query.status !== "active" || Boolean(query.category)}
+        onClearFilters={() => setQuery({ category: "", status: "active", page: 1 })}
         filters={
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
-            <Tabs
+          <>
+            <OptionGroup
+              label="Expense status"
               value={query.status}
-              onValueChange={(v) => setQuery({ status: v as RecordFilter, page: 1 })}
-              className="w-auto shrink-0"
-            >
-              <TabsList className="h-9 bg-muted/60 p-0.5 border border-border/40 shrink-0">
-                <TabsTrigger
-                  value="active"
-                  className="h-full text-xs px-3.5 font-semibold whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-                >
-                  Active ({activeExpenses.length})
-                </TabsTrigger>
-                <TabsTrigger
-                  value="voided"
-                  className="h-full text-xs px-3.5 font-semibold whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-                >
-                  Voided ({voidedExpenses.length})
-                </TabsTrigger>
-                <TabsTrigger
-                  value="all"
-                  className="h-full text-xs px-3.5 font-semibold whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-                >
-                  All Records ({expenses.length})
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-
-            <div className="w-full sm:w-48">
-              <Select
-                value={query.category}
-                onValueChange={(v) => setQuery({ category: v, page: 1 })}
-                options={catOptions}
-                size="sm"
-              />
-            </div>
-          </div>
+              onChange={(v) => setQuery({ status: v as RecordFilter, page: 1 })}
+              options={[
+                ["active", "Active"],
+                ["voided", "Voided"],
+                ["all", "All"],
+              ]}
+            />
+            <Select
+              aria-label="Expense category"
+              value={query.category}
+              onValueChange={(category) => setQuery({ category, page: 1 })}
+              options={catOptions}
+            />
+          </>
         }
         columns={[
           {
@@ -373,7 +220,7 @@ export default function ExpensesPage() {
                 <span
                   className={cn(
                     "font-semibold block",
-                    e.status === "voided" ? "text-muted-foreground line-through" : "text-foreground"
+                    e.status === "voided" ? "text-muted-foreground line-through" : "text-foreground",
                   )}
                 >
                   {new Date(e.date).toLocaleDateString("en-IN", {
@@ -397,7 +244,7 @@ export default function ExpensesPage() {
                 <div
                   className={cn(
                     "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border",
-                    catBadgeStyles[e.category] ?? catBadgeStyles.other
+                    catBadgeStyles[e.category] ?? catBadgeStyles.other,
                   )}
                 >
                   <span>{catDef?.icon || "🏷️"}</span>
@@ -408,15 +255,14 @@ export default function ExpensesPage() {
           },
           {
             key: "note",
-            header: "Expense Note",
+            header: "Note",
+            mobile: "details",
             render: (e: Expense) => (
               <div className="min-w-0 max-w-sm">
                 <p
                   className={cn(
                     "text-xs truncate",
-                    e.status === "voided"
-                      ? "text-muted-foreground line-through"
-                      : "text-foreground font-medium"
+                    e.status === "voided" ? "text-muted-foreground line-through" : "text-foreground font-medium",
                   )}
                 >
                   {e.note || "No note recorded"}
@@ -433,13 +279,12 @@ export default function ExpensesPage() {
           {
             key: "amount",
             header: "Amount",
+            mobile: "summary",
             render: (e: Expense) => (
               <span
                 className={cn(
                   "font-mono text-sm font-bold",
-                  e.status === "voided"
-                    ? "text-muted-foreground line-through opacity-70"
-                    : "text-foreground"
+                  e.status === "voided" ? "text-muted-foreground line-through opacity-70" : "text-foreground",
                 )}
               >
                 {formatCurrency(e.amount, currency)}
@@ -456,7 +301,7 @@ export default function ExpensesPage() {
                   "text-[10px] font-bold px-2 py-0.5",
                   e.status === "voided"
                     ? "bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20"
-                    : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
+                    : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20",
                 )}
               >
                 {e.status === "voided" ? "Voided" : "Active"}
@@ -467,9 +312,7 @@ export default function ExpensesPage() {
             key: "createdBy",
             header: "Added By",
             render: (e: Expense) => (
-              <span className="text-xs text-muted-foreground font-medium">
-                {e.createdBy?.name || "System"}
-              </span>
+              <span className="text-xs text-muted-foreground font-medium">{e.createdBy?.name || "System"}</span>
             ),
           },
           ...(canVoid
@@ -500,7 +343,7 @@ export default function ExpensesPage() {
       <Modal
         open={showModal && canCreateExpense}
         onClose={() => setShowModal(false)}
-        title="Record Operating Expense"
+        title="Add expense"
         description="Enter payment details for store overhead, utilities, or vendor settlements."
         size="md"
       >
@@ -630,7 +473,7 @@ export default function ExpensesPage() {
                     "px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer",
                     voidReason === preset
                       ? "bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-300 font-semibold"
-                      : "bg-muted/40 border-border/60 text-muted-foreground hover:bg-muted"
+                      : "bg-muted/40 border-border/60 text-muted-foreground hover:bg-muted",
                   )}
                 >
                   {preset}
@@ -662,9 +505,7 @@ export default function ExpensesPage() {
             <Button
               className="flex-1 h-10 font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
               disabled={voidReason.trim().length < 2 || voidMutation.isPending}
-              onClick={() =>
-                voidTarget && voidMutation.mutate({ id: voidTarget._id, reason: voidReason.trim() })
-              }
+              onClick={() => voidTarget && voidMutation.mutate({ id: voidTarget._id, reason: voidReason.trim() })}
             >
               {voidMutation.isPending ? "Voiding..." : "Confirm Void"}
             </Button>

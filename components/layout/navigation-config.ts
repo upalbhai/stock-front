@@ -53,7 +53,7 @@ export type SidebarGroupDef = {
 
 export const sidebarGroups: SidebarGroupDef[] = [
   {
-    label: "MyStore",
+    label: "My store",
     items: [
       {
         title: "Dashboard",
@@ -77,7 +77,7 @@ export const sidebarGroups: SidebarGroupDef[] = [
     ],
   },
   {
-    label: "Sales & Payments",
+    label: "Sales",
     items: [
       {
         title: "Billing",
@@ -114,10 +114,22 @@ export const sidebarGroups: SidebarGroupDef[] = [
           actions: ["create", "read", "print", "export"],
         },
       },
+      {
+        title: "Customers",
+        path: APP_ROUTES.CUSTOMERS,
+        icon: UserCircle,
+        keywords: ["customers", "clients", "khata", "udhar", "credit"],
+        roles: ["owner", "manager", "staff"],
+        feature: "customers",
+        permission: {
+          module: "customers",
+          actions: ["create", "read", "update", "delete", "collect"],
+        },
+      },
     ],
   },
   {
-    label: "Product & Catalog",
+    label: "Catalog",
     items: [
       {
         title: "Products",
@@ -147,18 +159,6 @@ export const sidebarGroups: SidebarGroupDef[] = [
         icon: Award,
         keywords: ["brands", "labels", "manufacturers"],
         roles: ["owner", "manager"],
-      },
-      {
-        title: "Customers",
-        path: APP_ROUTES.CUSTOMERS,
-        icon: UserCircle,
-        keywords: ["customers", "clients", "khata"],
-        roles: ["owner", "manager", "staff"],
-        feature: "customers",
-        permission: {
-          module: "customers",
-          actions: ["create", "read", "update", "delete", "collect"],
-        },
       },
     ],
   },
@@ -225,7 +225,7 @@ export const sidebarGroups: SidebarGroupDef[] = [
     ],
   },
   {
-    label: "Management",
+    label: "Money & reports",
     items: [
       {
         title: "Profit & Loss",
@@ -260,6 +260,11 @@ export const sidebarGroups: SidebarGroupDef[] = [
           actions: ["create", "read", "void"],
         },
       },
+    ],
+  },
+  {
+    label: "Store settings",
+    items: [
       {
         title: "Outlets",
         path: APP_ROUTES.OUTLETS,
@@ -518,9 +523,9 @@ export const allSidebarItems = [
 ];
 
 export const bottomNavItems = [
-  { href: APP_ROUTES.DASHBOARD, label: "Home", icon: LayoutDashboard, roles: ["owner", "manager", "staff"] as UserRole[] },
-  { href: APP_ROUTES.BILLING, label: "Billing", icon: Receipt, roles: ["owner", "manager", "staff"] as UserRole[] },
-  { href: APP_ROUTES.PRODUCTS, label: "Products", icon: Tag, roles: ["owner", "manager", "staff"] as UserRole[] },
-  { href: APP_ROUTES.STOCK, label: "Stock", icon: Package, roles: ["owner", "manager", "staff"] as UserRole[] },
-  { href: APP_ROUTES.SETTINGS, label: "Settings", icon: Settings, roles: ["owner", "manager", "staff"] as UserRole[] },
+  { href: APP_ROUTES.DASHBOARD, label: "Home", icon: LayoutDashboard },
+  { href: APP_ROUTES.ORDERS, label: "Orders", icon: History },
+  { href: APP_ROUTES.BILLING, label: "New bill", icon: Receipt },
+  { href: APP_ROUTES.STOCK, label: "Stock", icon: Package },
+  { href: APP_ROUTES.CUSTOMERS, label: "Customers", icon: UserCircle },
 ];

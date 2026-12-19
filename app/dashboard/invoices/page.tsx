@@ -1,36 +1,23 @@
 "use client";
+import { RecordHeader, RecordSummary } from "@/components/ui/record-header";
+import { DatePeriod } from "@/components/ui/date-period";
 
 import * as React from "react";
 import Link from "next/link";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  FileText,
-  Printer,
-  Receipt,
-  Download,
-  IndianRupee,
-  CheckCircle2,
-  Calendar,
-  Building2,
-  ArrowRight,
-  Search,
-} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { FileText, Printer, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { DataTable } from "@/components/ui/data-table";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useFeature } from "@/hooks/useFeature";
-import { getJson, apiFetch } from "@/lib/api-client";
+import { getJson } from "@/lib/api-client";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { GstInvoicePrint, printGstInvoice } from "@/components/invoices/gst-invoice-print";
 import type { Order, Customer } from "@/lib/types";
 import { APP_ROUTES } from "@/lib/routes";
 import { useQueryStates, parseAsString, parseAsInteger } from "nuqs";
-import { JollyDateRangePicker } from "@/components/ui/jolly-date-picker";
-import { parseDate } from "@internationalized/date";
 import { cn } from "@/lib/utils";
 
 type InvoicePayload = {
@@ -42,7 +29,6 @@ type InvoicePayload = {
 export default function InvoicesPage() {
   const { user, token, outletId, hasPermission } = useAuth();
   const currency = user?.currency || "INR";
-  const qc = useQueryClient();
   const hasGstInvoices = useFeature("gst_invoices");
   const canReadInvoices = hasPermission("invoices", "read");
   const canPrintInvoices = hasPermission("invoices", "print");
@@ -58,7 +44,7 @@ export default function InvoicesPage() {
   const [printId, setPrintId] = React.useState<string | null>(null);
   const printRef = React.useRef<HTMLDivElement>(null);
 
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["invoices", outletId, query.page, query.limit, query.from, query.to],
     queryFn: () =>
       getJson<{ invoices: Order[]; total: number }>("/invoices", token, {
@@ -85,7 +71,7 @@ export default function InvoicesPage() {
       (inv) =>
         inv.invoiceNumber?.toLowerCase().includes(q) ||
         inv.orderNumber?.toLowerCase().includes(q) ||
-        inv.customerName?.toLowerCase().includes(q)
+        inv.customerName?.toLowerCase().includes(q),
     );
   }, [data?.invoices, query.search]);
 
@@ -132,129 +118,28 @@ export default function InvoicesPage() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">GST Tax Invoices</h1>
-            <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-xs">
-              Tax Reports
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Official B2B and retail tax invoices with CGST, SGST, and IGST breakdowns.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <JollyDateRangePicker
-            label="Filter Date"
-            value={
-              query.from && query.to
-                ? {
-                  start: parseDate(query.from.split("T")[0]),
-                  end: parseDate(query.to.split("T")[0]),
-                }
-                : null
-            }
-            onChange={(val) => {
-              if (val) {
-                setQuery({
-                  from: val.start.toString() + "T00:00:00.000Z",
-                  to: val.end.toString() + "T23:59:59.999Z",
-                  page: 1,
-                });
-              } else {
-                setQuery({ from: "", to: "", page: 1 });
-              }
-            }}
-          />
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Total Invoices
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {totalInvoicesCount} Invoices
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Generated in billing period
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 border border-indigo-500/20">
-              <FileText className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                GST Tax Collected
-              </p>
-              <p className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight mt-1 truncate">
-                {formatCurrency(totalTaxCollected, currency)}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                CGST + SGST tax output
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
-              <Receipt className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Invoiced Volume
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {formatCurrency(totalGrossValue, currency)}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Gross invoice revenue
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/20">
-              <IndianRupee className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Invoiced Customers
-              </p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {distinctCustomersCount} Accounts
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                B2B and retail recipients
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20">
-              <Building2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Main Table */}
+    <div className="space-y-4">
+      <RecordHeader title="GST invoices" count={data && totalInvoicesCount}>
+        <DatePeriod
+          label="Invoice dates"
+          from={query.from}
+          to={query.to}
+          onChange={(from, to) => setQuery({ from, to, page: 1 })}
+        />
+      </RecordHeader>
+      {!!invoices.length && (
+        <RecordSummary
+          scope="On this page"
+          items={[
+            ["Invoice value", formatCurrency(totalGrossValue, currency)],
+            ["GST", formatCurrency(totalTaxCollected, currency)],
+            ["Customers", distinctCustomersCount],
+          ]}
+        />
+      )}
       <DataTable
         isLoading={isLoading}
+        error={isError}
         data={invoices}
         keyExtractor={(inv) => inv._id}
         totalItems={totalInvoicesCount}
@@ -265,26 +150,23 @@ export default function InvoicesPage() {
         searchQuery={query.search}
         onSearchChange={(s) => setQuery({ search: s, page: 1 })}
         onRefetch={() => refetch()}
-        placeholderText="Search invoice #, bill #, customer..."
-        emptyStateText="No GST invoices generated yet. Create one by marking 'Generate GST Tax Invoice' during checkout."
+        placeholderText="Search invoices on this page"
+        emptyStateText={query.search ? "No matching invoices on this page." : "No GST invoices for these dates."}
         columns={[
           {
             key: "invoiceNumber",
             header: "Invoice #",
             render: (inv: Order) => (
               <div>
-                <span className="font-mono text-xs font-bold text-primary block">
-                  {inv.invoiceNumber}
-                </span>
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  Bill: {inv.orderNumber}
-                </span>
+                <span className="font-mono text-xs font-bold text-primary block">{inv.invoiceNumber}</span>
+                <span className="font-mono text-[11px] text-muted-foreground">Bill: {inv.orderNumber}</span>
               </div>
             ),
           },
           {
             key: "date",
-            header: "Invoice Date",
+            header: "Date",
+            mobile: "details",
             render: (inv: Order) => (
               <div className="text-xs">
                 <span className="font-semibold text-foreground block">
@@ -298,23 +180,21 @@ export default function InvoicesPage() {
           },
           {
             key: "customer",
-            header: "Customer / Recipient",
+            header: "Customer",
             render: (inv: Order) => (
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-foreground truncate">
                   {inv.customerName || "Walk-in Retail Customer"}
                 </p>
                 {inv.customerPhone && (
-                  <span className="text-[10px] font-mono text-muted-foreground block">
-                    {inv.customerPhone}
-                  </span>
+                  <span className="text-[10px] font-mono text-muted-foreground block">{inv.customerPhone}</span>
                 )}
               </div>
             ),
           },
           {
             key: "tax",
-            header: "GST Tax",
+            header: "GST",
             render: (inv: Order) => (
               <span className="font-mono text-xs font-bold text-foreground">
                 {formatCurrency(inv.tax, currency)}
@@ -323,7 +203,8 @@ export default function InvoicesPage() {
           },
           {
             key: "total",
-            header: "Invoice Total",
+            header: "Total",
+            mobile: "summary",
             render: (inv: Order) => (
               <span className="font-mono text-sm font-black text-foreground">
                 {formatCurrency(inv.total, currency)}
@@ -340,7 +221,7 @@ export default function InvoicesPage() {
                   "text-[10px] font-bold px-2 py-0.5 capitalize",
                   inv.status === "completed"
                     ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
-                    : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
+                    : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20",
                 )}
               >
                 {inv.status}
@@ -398,11 +279,7 @@ export default function InvoicesPage() {
               />
             </div>
             <div className="flex items-center gap-3 no-print pt-2 border-t border-border/60">
-              <Button
-                variant="outline"
-                className="flex-1 h-10 font-semibold"
-                onClick={() => setPrintId(null)}
-              >
+              <Button variant="outline" className="flex-1 h-10 font-semibold" onClick={() => setPrintId(null)}>
                 Close Preview
               </Button>
               {canPrintInvoices && (

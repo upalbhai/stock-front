@@ -201,6 +201,9 @@ export function useBillingPage() {
       toast.success("Bill placed successfully");
       setTimeout(() => setShowSuccess(false), 3000);
       qc.invalidateQueries({ queryKey: ["report"] });
+      qc.invalidateQueries({ queryKey: ["reports-summary"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-analytics"] });
+      qc.invalidateQueries({ queryKey: ["stock-summary"] });
       qc.invalidateQueries({ queryKey: ["stock-alerts"] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["products"] });

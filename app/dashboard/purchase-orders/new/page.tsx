@@ -211,7 +211,7 @@ export default function NewPurchaseOrderPage() {
                 </OrderButton>
               )}
             </div>
-            <OrderSelect id="dealer" required value={dealerId} onChange={(e) => setDealerId(e.target.value)}>
+            <OrderSelect id="dealer" aria-label="Dealer" required value={dealerId} onChange={(e) => setDealerId(e.target.value)}>
               <option value="">{dealers.isLoading ? "Loading dealers…" : "Select a dealer"}</option>
               {Array.from(allDealers.values()).map((dealer) => (
                 <option key={dealer._id} value={dealer._id}>
@@ -222,6 +222,7 @@ export default function NewPurchaseOrderPage() {
           </div>
           <Field label="Outlet">
             <OrderSelect
+              aria-label="Outlet"
               required
               value={outletId}
               disabled={addingStock}

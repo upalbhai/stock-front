@@ -1,4 +1,14 @@
 "use client";
+import { OptionGroup } from "@/components/ui/option-group";
+import { MoreHorizontal } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { RecordHeader, RecordSummary } from "@/components/ui/record-header";
+import { DatePeriod } from "@/components/ui/date-period";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,27 +17,16 @@ import {
   Receipt,
   FileText,
   Printer,
-  X,
   User as UserIcon,
   RefreshCw,
   Plus,
-  Calendar,
   CreditCard,
   Banknote,
   QrCode,
   Wallet,
   BookOpen,
-  DollarSign,
   AlertTriangle,
-  CheckCircle2,
   Clock,
-  Layers,
-  ArrowUpRight,
-  TrendingUp,
-  FileCheck,
-  ShoppingBag,
-  ExternalLink,
-  ChevronRight,
   Eye,
   Store,
   RotateCcw,
@@ -38,8 +37,6 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { DataTable } from "@/components/ui/data-table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useFeature } from "@/hooks/useFeature";
 import { orderService } from "@/services/order.service";
@@ -53,8 +50,6 @@ import toast from "react-hot-toast";
 import { getErrorMessage } from "@/lib/error";
 import { APP_ROUTES } from "@/lib/routes";
 import { useQueryStates, parseAsString, parseAsInteger, parseAsStringEnum } from "nuqs";
-import { JollyDateRangePicker } from "@/components/ui/jolly-date-picker";
-import { parseDate } from "@internationalized/date";
 import { usePOSPrinter } from "@/hooks/use-pos-printer";
 import { cn } from "@/lib/utils";
 
@@ -65,7 +60,7 @@ const statusVariant: Record<string, "soft" | "danger" | "warning" | "secondary">
   voided: "danger",
   refunded: "warning",
   cancelled: "secondary",
-  pending: "secondary"
+  pending: "secondary",
 };
 
 const VOID_PRESETS = [
@@ -73,7 +68,7 @@ const VOID_PRESETS = [
   "Customer cancelled order",
   "Duplicate bill generated",
   "Payment method error",
-  "Customer left without paying"
+  "Customer left without paying",
 ];
 
 const REFUND_PRESETS = [
@@ -81,7 +76,7 @@ const REFUND_PRESETS = [
   "Damaged or defective product",
   "Wrong item billed",
   "Overcharged / billing correction",
-  "Partial or full order return"
+  "Partial or full order return",
 ];
 
 export default function OrdersPage() {
@@ -103,7 +98,7 @@ export default function OrdersPage() {
     status: parseAsStringEnum<RecordFilter>(["active", "voided", "all"]).withDefault("active"),
     from: parseAsString.withDefault(""),
     to: parseAsString.withDefault(""),
-    staffId: parseAsString.withDefault("")
+    staffId: parseAsString.withDefault(""),
   });
 
   const [voidTarget, setVoidTarget] = React.useState<Order | null>(null);
@@ -111,7 +106,6 @@ export default function OrdersPage() {
   const [refundTarget, setRefundTarget] = React.useState<Order | null>(null);
   const [refundReason, setRefundReason] = React.useState("");
   const [viewOrderId, setViewOrderId] = React.useState<string | null>(null);
-  const [isRefreshing, setIsRefreshing] = React.useState(false);
 
   const loadStaffOptions = async ({ search = "", page }: { search?: string; page: number }) => {
     if (!businessId || !token) return { data: [] };
@@ -127,7 +121,7 @@ export default function OrdersPage() {
       }
       return {
         data: options,
-        meta: res.meta
+        meta: res.meta,
       };
     } catch (error) {
       console.error("Failed to load staff", error);
@@ -139,11 +133,21 @@ export default function OrdersPage() {
     queryKey: ["order", viewOrderId],
     queryFn: () => orderService.getOrder(viewOrderId!, token),
     enabled: !!viewOrderId && !!token,
-    staleTime: 5_000
+    staleTime: 5_000,
   });
 
-  const { data, isLoading, refetch } = useQuery({
-    queryKey: ["orders", outletId, query.status, query.page, query.limit, query.search, query.from, query.to, query.staffId],
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: [
+      "orders",
+      outletId,
+      query.status,
+      query.page,
+      query.limit,
+      query.search,
+      query.from,
+      query.to,
+      query.staffId,
+    ],
     queryFn: () =>
       orderService.getOrders(token, {
         outletId: outletId ?? undefined,
@@ -153,36 +157,27 @@ export default function OrdersPage() {
         search: query.search || undefined,
         from: query.from || undefined,
         to: query.to || undefined,
-        staffId: query.staffId || undefined
+        staffId: query.staffId || undefined,
       }),
     enabled: Boolean(token) && hasHistory,
     staleTime: 5_000,
     refetchOnMount: "always",
-    refetchOnWindowFocus: true
+    refetchOnWindowFocus: true,
   });
 
-  const handleManualRefetch = async () => {
-    setIsRefreshing(true);
-    qc.invalidateQueries({ queryKey: ["orders"] });
-    await refetch();
-    setTimeout(() => setIsRefreshing(false), 500);
-  };
-
   const voidMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      orderService.voidOrder(id, reason, token),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => orderService.voidOrder(id, reason, token),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["orders"] });
       setVoidTarget(null);
       setVoidReason("");
       toast.success("Order voided and stock restored successfully");
     },
-    onError: (err) => toast.error(getErrorMessage(err, "Failed to void order"))
+    onError: (err) => toast.error(getErrorMessage(err, "Failed to void order")),
   });
 
   const refundMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      orderService.refundOrder(id, reason, token),
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => orderService.refundOrder(id, reason, token),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["products"] });
@@ -191,7 +186,7 @@ export default function OrdersPage() {
       setRefundReason("");
       toast.success("Order refunded and stock restored successfully");
     },
-    onError: (err) => toast.error(getErrorMessage(err, "Failed to refund order"))
+    onError: (err) => toast.error(getErrorMessage(err, "Failed to refund order")),
   });
 
   const generateInvoiceMutation = useMutation({
@@ -200,7 +195,7 @@ export default function OrdersPage() {
       qc.invalidateQueries({ queryKey: ["orders"] });
       toast.success("GST Tax Invoice generated successfully");
     },
-    onError: (err) => toast.error(getErrorMessage(err, "Failed to generate invoice"))
+    onError: (err) => toast.error(getErrorMessage(err, "Failed to generate invoice")),
   });
 
   const orders = data?.orders ?? [];
@@ -213,72 +208,6 @@ export default function OrdersPage() {
     return completedOrders.reduce((sum, o) => sum + (o.total || 0), 0);
   }, [completedOrders]);
   const averageTicketValue = completedOrders.length > 0 ? totalSalesVolume / completedOrders.length : 0;
-
-  // Quick Preset Handlers
-  const applyPreset = (preset: "today" | "yesterday" | "7d" | "this_month" | "all") => {
-    if (preset === "all") {
-      setQuery({ from: null, to: null, page: 1 });
-      return;
-    }
-    const now = new Date();
-    const startOfDay = (d: Date) => {
-      const res = new Date(d);
-      res.setHours(0, 0, 0, 0);
-      return res;
-    };
-    const endOfDay = (d: Date) => {
-      const res = new Date(d);
-      res.setHours(23, 59, 59, 999);
-      return res;
-    };
-
-    if (preset === "today") {
-      setQuery({
-        from: startOfDay(now).toISOString(),
-        to: endOfDay(now).toISOString(),
-        page: 1,
-      });
-    } else if (preset === "yesterday") {
-      const yest = new Date(now);
-      yest.setDate(yest.getDate() - 1);
-      setQuery({
-        from: startOfDay(yest).toISOString(),
-        to: endOfDay(yest).toISOString(),
-        page: 1,
-      });
-    } else if (preset === "7d") {
-      const past7 = new Date(now);
-      past7.setDate(past7.getDate() - 6);
-      setQuery({
-        from: startOfDay(past7).toISOString(),
-        to: endOfDay(now).toISOString(),
-        page: 1,
-      });
-    } else if (preset === "this_month") {
-      const startMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-      setQuery({
-        from: startOfDay(startMonth).toISOString(),
-        to: endOfDay(now).toISOString(),
-        page: 1,
-      });
-    }
-  };
-
-  const activePreset = React.useMemo<"all" | "today" | "yesterday" | "7d" | "this_month" | "custom">(() => {
-    if (!query.from && !query.to) return "all";
-    const now = new Date();
-    const todayDateStr = new Date(now.setHours(0, 0, 0, 0)).toISOString().split("T")[0];
-    if (query.from?.startsWith(todayDateStr) && query.to?.startsWith(todayDateStr)) {
-      return "today";
-    }
-    const yest = new Date();
-    yest.setDate(yest.getDate() - 1);
-    const yestDateStr = yest.toISOString().split("T")[0];
-    if (query.from?.startsWith(yestDateStr) && query.to?.startsWith(yestDateStr)) {
-      return "yesterday";
-    }
-    return "custom";
-  }, [query.from, query.to]);
 
   const handlePrintOrder = async (order: Order) => {
     const currentOutlet = user?.outlets?.find((o: Outlet) => o._id === order.outletId);
@@ -309,7 +238,7 @@ export default function OrdersPage() {
           qty: i.soldQty || i.qty,
           unit: i.soldUnit || i.unit,
           price: i.price,
-          lineTotal: i.lineTotal ?? (i.price * (i.soldQty || i.qty))
+          lineTotal: i.lineTotal ?? i.price * (i.soldQty || i.qty),
         })),
         subtotal: order.subtotal,
         discount: order.discount,
@@ -319,7 +248,7 @@ export default function OrdersPage() {
         amountPaid: order.amountPaid ?? 0,
         amountDue: order.amountDue ?? 0,
         isWholesale: order.billingMode === "wholesale",
-        paperWidth: printer.config.paperWidth
+        paperWidth: printer.config.paperWidth,
       });
       toast.success(`Reprinted bill: ${order.orderNumber}`);
     } catch (e: any) {
@@ -327,22 +256,7 @@ export default function OrdersPage() {
     }
   };
 
-  const getModeInfo = (mode: string) => {
-    switch (mode) {
-      case "quick":
-        return { label: "Quick", icon: "⚡", color: "border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300" };
-      case "takeaway":
-        return { label: "Takeaway", icon: "🛍️", color: "border-purple-500/20 bg-purple-500/10 text-purple-700 dark:text-purple-300" };
-      case "dine_in":
-        return { label: "Dine-in", icon: "🪑", color: "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300" };
-      case "parcel":
-        return { label: "Parcel", icon: "📦", color: "border-orange-500/20 bg-orange-500/10 text-orange-700 dark:text-orange-300" };
-      case "wholesale":
-        return { label: "Wholesale", icon: "🏢", color: "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" };
-      default:
-        return { label: mode, icon: "🧾", color: "border-border bg-muted/30 text-muted-foreground" };
-    }
-  };
+  const billingModeLabel = (mode?: string) => (mode === "dine_in" ? "Dine-in" : mode?.replaceAll("_", " ") || "");
 
   const renderPaymentBadges = (order: Order) => {
     if (!order.payments || order.payments.length === 0) {
@@ -370,12 +284,14 @@ export default function OrdersPage() {
               key={i}
               className={cn(
                 "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold border",
-                method === "cash" && "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+                method === "cash" &&
+                  "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
                 method === "upi" && "border-cyan-500/20 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400",
                 method === "card" && "border-indigo-500/20 bg-indigo-500/10 text-indigo-700 dark:text-indigo-400",
                 method === "credit" && "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400",
                 method === "wallet" && "border-pink-500/20 bg-pink-500/10 text-pink-700 dark:text-pink-400",
-                !["cash", "upi", "card", "credit", "wallet"].includes(method) && "border-border bg-muted/30 text-foreground"
+                !["cash", "upi", "card", "credit", "wallet"].includes(method) &&
+                  "border-border bg-muted/30 text-foreground",
               )}
             >
               {method === "cash" && <Banknote className="h-2.5 w-2.5" />}
@@ -383,7 +299,8 @@ export default function OrdersPage() {
               {method === "card" && <CreditCard className="h-2.5 w-2.5" />}
               {method === "credit" && <BookOpen className="h-2.5 w-2.5" />}
               {method === "wallet" && <Wallet className="h-2.5 w-2.5" />}
-              <span className="capitalize">{method === "credit" ? "Khata" : method}</span>: {formatCurrency(p.amount, currency)}
+              <span className="capitalize">{method === "credit" ? "Khata" : method}</span>:{" "}
+              {formatCurrency(p.amount, currency)}
             </span>
           );
         })}
@@ -396,7 +313,9 @@ export default function OrdersPage() {
       <div className="rounded-2xl border border-border/80 bg-card p-10 text-center shadow-sm">
         <Receipt className="mx-auto h-12 w-12 text-muted-foreground/40" />
         <h1 className="mt-4 text-xl font-bold tracking-tight">Order History</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Order history and transaction logs are not enabled on your current subscription.</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Order history and transaction logs are not enabled on your current subscription.
+        </p>
         <div className="mt-6">
           <Link href="/dashboard/billing">
             <Button className="gap-2 font-semibold">
@@ -409,264 +328,44 @@ export default function OrdersPage() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-border/60">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Order History</h1>
-            <Badge variant="soft" className="text-xs font-semibold px-2 py-0.5">
-              Live Register Logs
-            </Badge>
-          </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            Complete audit trail of store sales, refunds, voids, and cashier settlements.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleManualRefetch}
-            disabled={isRefreshing || isLoading}
-            className="h-10 px-3 gap-1.5 text-xs font-semibold border-border/80 hover:bg-muted/50 cursor-pointer"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", (isRefreshing || isLoading) && "animate-spin text-primary")} />
-            <span>Refresh</span>
-          </Button>
-
-          <Link href="/dashboard/billing">
-            <Button size="sm" className="h-10 px-4 gap-2 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm rounded-xl cursor-pointer">
-              <Plus className="h-4 w-4" />
-              <span>New Bill</span>
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      {/* KPI Stat Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Total Sales</p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {formatCurrency(totalSalesVolume, currency)}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {completedOrders.length} completed {completedOrders.length === 1 ? "bill" : "bills"}
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
-              <TrendingUp className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Total Bills</p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {totalOrdersCount}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                In current filter view
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
-              <Receipt className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Average Bill</p>
-              <p className="text-xl font-extrabold text-foreground tracking-tight mt-1 truncate">
-                {formatCurrency(averageTicketValue, currency)}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Per customer basket
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 flex items-center justify-center shrink-0 border border-cyan-500/20">
-              <ShoppingBag className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-border/70 bg-card shadow-2xs hover:shadow-xs transition-shadow">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Voided Entries</p>
-              <p className={cn("text-xl font-extrabold tracking-tight mt-1 truncate", voidedOrdersInList.length > 0 ? "text-destructive" : "text-foreground")}>
-                {voidedOrdersInList.length}
-              </p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {voidedOrdersInList.length === 0 ? "No voided bills" : "Stock restored"}
-              </p>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-destructive/10 text-destructive flex items-center justify-center shrink-0 border border-destructive/20">
-              <Ban className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Payment Channel Highlights */}
+    <div className="space-y-4">
+      <RecordHeader title="Orders" count={data && totalOrdersCount}>
+        <DatePeriod
+          label="Bill dates"
+          from={query.from}
+          to={query.to}
+          onChange={(from, to) => setQuery({ from, to, page: 1 })}
+        />
+      </RecordHeader>
       {data?.payments && data.payments.length > 0 && (
-        <div className="rounded-2xl border border-border/70 bg-muted/20 p-3.5">
-          <div className="flex items-center justify-between mb-2 px-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-              <CreditCard className="h-3.5 w-3.5 text-primary" />
-              Settlement Channels (Period Total)
-            </span>
-            <span className="text-[11px] text-muted-foreground">
-              {data.payments.length} {data.payments.length === 1 ? "active channel" : "active channels"}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {data.payments.map((p: any, i: number) => {
-              const type = p.payment_type?.toLowerCase();
-              return (
-                <div
-                  key={i}
-                  className="rounded-xl border border-border/70 bg-card p-3 shadow-2xs flex items-center gap-3"
-                >
-                  <div className={cn(
-                    "h-9 w-9 rounded-lg flex items-center justify-center shrink-0 border",
-                    type === "cash" && "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-                    type === "upi" && "border-cyan-500/20 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400",
-                    type === "card" && "border-indigo-500/20 bg-indigo-500/10 text-indigo-700 dark:text-indigo-400",
-                    type === "wallet" && "border-pink-500/20 bg-pink-500/10 text-pink-700 dark:text-pink-400",
-                    type === "credit" && "border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                  )}>
-                    {type === "cash" && <Banknote className="h-4 w-4" />}
-                    {type === "upi" && <QrCode className="h-4 w-4" />}
-                    {type === "card" && <CreditCard className="h-4 w-4" />}
-                    {type === "wallet" && <Wallet className="h-4 w-4" />}
-                    {type === "credit" && <BookOpen className="h-4 w-4" />}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground truncate">
-                      {type === "credit" ? "Khata" : p.payment_type}
-                    </p>
-                    <p className="font-mono text-sm font-extrabold text-foreground tracking-tight truncate mt-0.5">
-                      {formatCurrency(p.amount, currency)}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <details className="rounded-xl border bg-card px-4">
+          <summary className="py-3 text-sm font-medium">Payments by method for these dates</summary>
+          <dl className="flex flex-wrap gap-x-8 gap-y-3 pb-4">
+            {data.payments.map((payment) => (
+              <div key={payment.payment_type}>
+                <dt className="text-sm capitalize text-muted-foreground">
+                  {payment.payment_type.toLowerCase() === "credit" ? "Khata" : payment.payment_type}
+                </dt>
+                <dd className="font-semibold tabular-nums">{formatCurrency(payment.amount, currency)}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
       )}
-
-      {/* Filter Toolbar: Staff, Quick Preset Pills, Date Range Picker */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 rounded-2xl border border-border/70 bg-card shadow-2xs">
-        {/* Preset Date Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            type="button"
-            variant={activePreset === "all" ? "default" : "outline"}
-            size="sm"
-            className="h-8 px-2.5 text-xs font-semibold rounded-lg"
-            onClick={() => applyPreset("all")}
-          >
-            All Time
-          </Button>
-          <Button
-            type="button"
-            variant={activePreset === "today" ? "default" : "outline"}
-            size="sm"
-            className="h-8 px-2.5 text-xs font-semibold rounded-lg"
-            onClick={() => applyPreset("today")}
-          >
-            Today
-          </Button>
-          <Button
-            type="button"
-            variant={activePreset === "yesterday" ? "default" : "outline"}
-            size="sm"
-            className="h-8 px-2.5 text-xs font-semibold rounded-lg"
-            onClick={() => applyPreset("yesterday")}
-          >
-            Yesterday
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 px-2.5 text-xs font-semibold rounded-lg"
-            onClick={() => applyPreset("7d")}
-          >
-            Last 7 Days
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 px-2.5 text-xs font-semibold rounded-lg"
-            onClick={() => applyPreset("this_month")}
-          >
-            This Month
-          </Button>
-        </div>
-
-        {/* Date Picker & Staff Filter */}
-        <div className="flex flex-wrap items-center gap-2">
-          {(user?.role === "owner" || user?.role === "superadmin" || user?.role === "manager") && (
-            <div className="w-[180px]">
-              <AsyncSelect
-                value={query.staffId ? { id: query.staffId, label: "Staff Selected", name: "Staff Selected" } : { id: "", label: "All Cashiers", name: "All Cashiers" }}
-                onChange={(opt: any) => setQuery({ staffId: opt?.id || "", page: 1 })}
-                loadOptions={loadStaffOptions}
-                placeholder="All Cashiers"
-                searchable
-                pageSize={25}
-                className="h-9 text-xs"
-              />
-            </div>
-          )}
-
-          <div className="relative">
-            <JollyDateRangePicker 
-              label="Custom Date"
-              value={(query.from && query.to) ? { start: parseDate(query.from.split('T')[0]), end: parseDate(query.to.split('T')[0]) } : null}
-              onChange={(val) => {
-                if (val) {
-                  setQuery({ 
-                    from: val.start.toString() + "T00:00:00.000Z", 
-                    to: val.end.toString() + "T23:59:59.999Z", 
-                    page: 1 
-                  });
-                } else {
-                  setQuery({ from: null, to: null, page: 1 });
-                }
-              }}
-            />
-          </div>
-
-          {(query.from || query.to || query.staffId) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-9 px-2.5 text-xs font-medium text-destructive hover:bg-destructive/10"
-              onClick={() => setQuery({ from: null, to: null, staffId: "", page: 1 })}
-              title="Reset all filters"
-            >
-              <X className="h-3.5 w-3.5 mr-1" /> Clear
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Orders Data Table */}
+      {!!orders.length && (
+        <RecordSummary
+          scope="On this page"
+          items={[
+            ["Sales", formatCurrency(totalSalesVolume, currency)],
+            ["Completed bills", completedOrders.length],
+            ["Average bill", formatCurrency(averageTicketValue, currency)],
+            ["Voided bills", voidedOrdersInList.length],
+          ]}
+        />
+      )}
       <DataTable
         isLoading={isLoading}
+        error={isError}
         data={orders}
         keyExtractor={(o) => o._id}
         emptyStateText="No bills found for the selected date range and filter criteria."
@@ -677,41 +376,48 @@ export default function OrdersPage() {
         onLimitChange={(l) => setQuery({ limit: l, page: 1 })}
         searchQuery={query.search}
         onSearchChange={(s) => setQuery({ search: s, page: 1 })}
-        onRefetch={handleManualRefetch}
+        onRefetch={() => refetch()}
+        placeholderText="Bill number, customer or phone"
+        hasActiveFilters={!!query.staffId || query.status !== "active"}
+        onClearFilters={() => setQuery({ staffId: "", status: "active", page: 1 })}
         filters={
-          <Tabs
-            value={query.status}
-            onValueChange={(v) => setQuery({ status: v as RecordFilter, page: 1 })}
-            className="w-auto shrink-0"
-          >
-            <TabsList className="h-9 bg-muted/60 p-0.5 border border-border/40 shrink-0">
-              <TabsTrigger
-                value="active"
-                className="h-full px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-              >
-                Active Bills
-              </TabsTrigger>
-              <TabsTrigger
-                value="voided"
-                className="h-full px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-              >
-                Voided Bills
-              </TabsTrigger>
-              <TabsTrigger
-                value="all"
-                className="h-full px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 text-muted-foreground hover:text-foreground data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs transition-all"
-              >
-                All Records
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <>
+            <OptionGroup
+              label="Bill status"
+              value={query.status}
+              onChange={(v) => setQuery({ status: v as RecordFilter, page: 1 })}
+              options={[
+                ["active", "Active"],
+                ["voided", "Voided"],
+                ["all", "All bills"],
+              ]}
+            />
+            {["owner", "superadmin", "manager"].includes(user?.role ?? "") && (
+              <div className="w-full sm:w-60">
+                <AsyncSelect
+                  value={
+                    query.staffId
+                      ? { id: query.staffId, label: "Selected cashier", name: "Selected cashier" }
+                      : null
+                  }
+                  onChange={(option) =>
+                    setQuery({ staffId: (Array.isArray(option) ? option[0] : option)?.id || "", page: 1 })
+                  }
+                  loadOptions={loadStaffOptions}
+                  placeholder="All cashiers"
+                  searchable
+                  pageSize={25}
+                />
+              </div>
+            )}
+          </>
         }
         columns={[
           {
             key: "orderNumber",
-            header: "Bill & Time",
+            header: "Bill",
             render: (o) => {
-              const mode = getModeInfo(o.billingMode);
+              const mode = billingModeLabel(o.billingMode);
               return (
                 <div className="flex flex-col gap-1 py-1">
                   <div className="flex items-center gap-1.5">
@@ -720,26 +426,22 @@ export default function OrdersPage() {
                       onClick={() => setViewOrderId(o._id)}
                       className={cn(
                         "font-mono font-bold text-sm tracking-tight text-foreground hover:text-primary transition-colors cursor-pointer text-left",
-                        o.status === "voided" && "line-through text-muted-foreground"
+                        o.status === "voided" && "line-through text-muted-foreground",
                       )}
                     >
                       {o.orderNumber}
                     </button>
-                    <span className={cn("inline-flex items-center gap-1 px-1.5 py-0.2 rounded-md text-[9px] font-bold border", mode.color)}>
-                      <span>{mode.icon}</span>
-                      <span>{mode.label}</span>
-                    </span>
+                    <span className="text-xs capitalize text-muted-foreground">{mode}</span>
                   </div>
-                  <span className="text-[11px] text-muted-foreground font-mono">
-                    {formatDateTime(o.createdAt)}
-                  </span>
+                  <span className="text-[11px] text-muted-foreground font-mono">{formatDateTime(o.createdAt)}</span>
                 </div>
               );
-            }
+            },
           },
           {
             key: "customer",
-            header: "Customer & Cashier",
+            header: "Customer and cashier",
+            mobile: "summary",
             className: "hidden md:table-cell",
             render: (o) => (
               <div className="flex flex-col gap-0.5">
@@ -749,15 +451,11 @@ export default function OrdersPage() {
                       {o.customerName}
                     </span>
                     {o.customerPhone && (
-                      <span className="text-[11px] text-muted-foreground font-mono">
-                        {o.customerPhone}
-                      </span>
+                      <span className="text-[11px] text-muted-foreground font-mono">{o.customerPhone}</span>
                     )}
                   </>
                 ) : (
-                  <span className="text-xs font-medium text-muted-foreground/80 italic">
-                    Walk-in Customer
-                  </span>
+                  <span className="text-xs font-medium text-muted-foreground/80 italic">Walk-in Customer</span>
                 )}
                 {o.createdBy?.name && (
                   <span className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
@@ -766,19 +464,24 @@ export default function OrdersPage() {
                   </span>
                 )}
               </div>
-            )
+            ),
           },
           {
             key: "items",
             header: "Items",
+            mobile: "details",
             className: "hidden sm:table-cell",
             render: (o) => {
               const totalQty = o.items?.reduce((s, i) => s + (i.soldQty ?? i.qty), 0) || o.items?.length || 0;
-              const previewNames = o.items?.slice(0, 2).map((i) => i.name).join(", ");
+              const previewNames = o.items
+                ?.slice(0, 2)
+                .map((i) => i.name)
+                .join(", ");
               return (
                 <div className="flex flex-col max-w-[190px]">
                   <span className="text-xs font-bold text-foreground">
-                    {totalQty} {totalQty === 1 ? "unit" : "units"} ({o.items?.length || 0} line {o.items?.length === 1 ? "item" : "items"})
+                    {totalQty} {totalQty === 1 ? "unit" : "units"} ({o.items?.length || 0} line{" "}
+                    {o.items?.length === 1 ? "item" : "items"})
                   </span>
                   {previewNames && (
                     <span className="text-[10px] text-muted-foreground truncate" title={previewNames}>
@@ -787,23 +490,27 @@ export default function OrdersPage() {
                   )}
                 </div>
               );
-            }
+            },
           },
           {
             key: "payment",
-            header: "Payment Method",
+            header: "Payment",
+            mobile: "details",
             className: "hidden lg:table-cell",
-            render: (o) => renderPaymentBadges(o)
+            render: (o) => renderPaymentBadges(o),
           },
           {
             key: "total",
-            header: "Total & Dues",
+            header: "Total",
+            mobile: "summary",
             render: (o) => (
               <div className="flex flex-col">
-                <span className={cn(
-                  "font-mono text-sm font-black text-foreground",
-                  o.status === "voided" && "line-through text-muted-foreground"
-                )}>
+                <span
+                  className={cn(
+                    "font-mono text-sm font-black text-foreground",
+                    o.status === "voided" && "line-through text-muted-foreground",
+                  )}
+                >
                   {formatCurrency(o.total, currency)}
                 </span>
                 {(o.amountDue ?? 0) > 0 && o.status !== "voided" && (
@@ -812,11 +519,12 @@ export default function OrdersPage() {
                   </span>
                 )}
               </div>
-            )
+            ),
           },
           {
             key: "status",
             header: "Status",
+            mobile: "summary",
             render: (o) => (
               <div className="flex flex-col gap-1">
                 <Badge
@@ -831,11 +539,12 @@ export default function OrdersPage() {
                   </span>
                 )}
               </div>
-            )
+            ),
           },
           {
             key: "invoice",
-            header: "GST Tax Invoice",
+            header: "Invoice",
+            mobile: "details",
             className: "hidden xl:table-cell",
             render: (o) =>
               o.invoiceNumber ? (
@@ -859,75 +568,54 @@ export default function OrdersPage() {
                 </Button>
               ) : (
                 <span className="text-xs text-muted-foreground">-</span>
-              )
+              ),
           },
           {
             key: "actions",
             header: "",
             render: (o) => (
-              <div className="flex items-center gap-1 justify-end">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 px-2 text-xs font-semibold hover:bg-muted/60"
-                  onClick={() => setViewOrderId(o._id)}
-                  title="View Bill Details"
-                >
-                  <Eye className="h-3.5 w-3.5 sm:mr-1 text-primary" />
-                  <span className="hidden sm:inline">Receipt</span>
+              <div className="flex items-center justify-end gap-1">
+                <Button variant="outline" size="sm" className="h-9" onClick={() => setViewOrderId(o._id)}>
+                  <Eye />
+                  Receipt
                 </Button>
-
-                {canPrint && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 px-2 text-xs font-semibold hover:bg-muted/60 text-foreground"
-                    onClick={() => handlePrintOrder(o)}
-                    title="Reprint Bill"
-                  >
-                    <Printer className="h-3.5 w-3.5 sm:mr-1 text-muted-foreground" />
-                    <span className="hidden sm:inline">Reprint</span>
-                  </Button>
-                )}
-
-                {canRefund && o.status === "completed" && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 px-2 text-xs font-semibold text-amber-600 hover:bg-amber-500/10"
-                    onClick={() => setRefundTarget(o)}
-                    title="Refund this bill"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5 sm:mr-1" />
-                    <span className="hidden sm:inline">Refund</span>
-                  </Button>
-                )}
-
-                {canVoid && o.status === "completed" && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 px-2 text-xs font-semibold text-destructive hover:bg-destructive/10"
-                    onClick={() => setVoidTarget(o)}
-                    title="Void this bill"
-                  >
-                    <Ban className="h-3.5 w-3.5 sm:mr-1" />
-                    <span className="hidden sm:inline">Void</span>
-                  </Button>
+                {(canPrint || ((canRefund || canVoid) && o.status === "completed")) && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" aria-label={"Actions for bill " + o.orderNumber}>
+                        <MoreHorizontal />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-40 [&_[role=menuitem]]:min-h-11">
+                      {canPrint && (
+                        <DropdownMenuItem onSelect={() => handlePrintOrder(o)}>
+                          <Printer />
+                          Reprint
+                        </DropdownMenuItem>
+                      )}
+                      {canRefund && o.status === "completed" && (
+                        <DropdownMenuItem onSelect={() => setRefundTarget(o)}>
+                          <RotateCcw />
+                          Refund
+                        </DropdownMenuItem>
+                      )}
+                      {canVoid && o.status === "completed" && (
+                        <DropdownMenuItem className="text-destructive" onSelect={() => setVoidTarget(o)}>
+                          <Ban />
+                          Void bill
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 )}
               </div>
-            )
-          }
+            ),
+          },
         ]}
       />
 
       {/* Order Details / POS Receipt Modal */}
-      <Modal
-        open={!!viewOrderId}
-        onClose={() => setViewOrderId(null)}
-        title="POS Bill Receipt & Audit Record"
-        size="lg"
-      >
+      <Modal open={!!viewOrderId} onClose={() => setViewOrderId(null)} title="Bill details" size="lg">
         {isLoadingOrder ? (
           <div className="flex flex-col items-center justify-center p-12 text-muted-foreground gap-3">
             <RefreshCw className="h-6 w-6 animate-spin text-primary" />
@@ -942,12 +630,17 @@ export default function OrdersPage() {
                   <span className="font-mono text-lg font-black text-foreground">
                     {orderDetailsData.order.orderNumber}
                   </span>
-                  <Badge variant={statusVariant[orderDetailsData.order.status] ?? "secondary"} className="capitalize font-bold text-xs">
+                  <Badge
+                    variant={statusVariant[orderDetailsData.order.status] ?? "secondary"}
+                    className="capitalize font-bold text-xs"
+                  >
                     {orderDetailsData.order.status}
                   </Badge>
-                  <Badge variant="outline" className="text-xs capitalize font-semibold border-border">
-                    {orderDetailsData.order.billingMode.replace("_", " ")}
-                  </Badge>
+                  {orderDetailsData.order.billingMode && (
+                    <Badge variant="outline" className="text-xs capitalize font-semibold border-border">
+                      {billingModeLabel(orderDetailsData.order.billingMode)}
+                    </Badge>
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5 font-mono">
                   <Clock className="h-3.5 w-3.5" />
@@ -957,7 +650,7 @@ export default function OrdersPage() {
 
               <div className="text-right">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
-                  Amount Payable
+                  Bill total
                 </span>
                 <span className="font-mono text-2xl font-black text-primary">
                   {formatCurrency(orderDetailsData.order.total, currency)}
@@ -988,7 +681,7 @@ export default function OrdersPage() {
               <div className="rounded-xl border border-border/70 bg-card p-3 shadow-2xs">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                   <UserIcon className="h-3 w-3 text-primary" />
-                  Customer Information
+                  Customer
                 </span>
                 {orderDetailsData.order.customerName ? (
                   <div className="mt-1.5">
@@ -1000,18 +693,18 @@ export default function OrdersPage() {
                     )}
                   </div>
                 ) : (
-                  <p className="mt-1.5 text-xs text-muted-foreground italic">Walk-in Customer (General Counter Sale)</p>
+                  <p className="mt-1.5 text-sm text-muted-foreground">Walk-in customer</p>
                 )}
               </div>
 
               <div className="rounded-xl border border-border/70 bg-card p-3 shadow-2xs">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                   <Store className="h-3 w-3 text-primary" />
-                  Register & Cashier
+                  Cashier
                 </span>
                 <div className="mt-1.5">
                   <p className="font-bold text-xs text-foreground">
-                    Cashier: {orderDetailsData.order.createdBy?.name || "Counter Register"}
+                    {orderDetailsData.order.createdBy?.name || "Counter"}
                   </p>
                   {orderDetailsData.order.invoiceNumber && (
                     <p className="font-mono text-[11px] text-primary mt-0.5 font-bold">
@@ -1025,14 +718,14 @@ export default function OrdersPage() {
             {/* Line Items Itemized List */}
             <div className="space-y-1.5">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Itemized Basket ({orderDetailsData.order.items?.length || 0} line items)
+                Items ({orderDetailsData.order.items?.length || 0})
               </span>
 
               <div className="max-h-[35vh] overflow-y-auto space-y-2 pr-1 border rounded-xl border-border/70 p-2.5 bg-background">
                 {orderDetailsData.order.items.map((item: any, idx: number) => {
                   const qty = item.soldQty || item.qty;
                   const unit = item.soldUnit || item.unit;
-                  const lineTotal = item.lineTotal ?? (item.price * qty);
+                  const lineTotal = item.lineTotal ?? item.price * qty;
                   return (
                     <div
                       key={idx}
@@ -1041,8 +734,10 @@ export default function OrdersPage() {
                       <div className="min-w-0 flex-1">
                         <p className="font-bold text-foreground leading-snug">{item.name}</p>
                         <p className="font-mono text-[11px] text-muted-foreground mt-0.5">
-                          {qty} {unit} @ {formatCurrency(item.price, currency)} / {unit}
-                          {item.taxRate > 0 && <span className="ml-2 font-normal text-muted-foreground">(GST {item.taxRate}%)</span>}
+                          {qty} {unit} × {formatCurrency(item.price, currency)}
+                          {item.taxRate > 0 && (
+                            <span className="ml-2 font-normal text-muted-foreground">(GST {item.taxRate}%)</span>
+                          )}
                         </p>
                       </div>
                       <span className="font-mono font-bold text-sm text-foreground shrink-0">
@@ -1126,17 +821,21 @@ export default function OrdersPage() {
                   </Button>
                 )}
 
-                {canCreateInvoice && hasGstInvoices && !orderDetailsData.order.invoiceNumber && orderDetailsData.order.tax > 0 && orderDetailsData.order.status === "completed" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-10 px-3 text-xs font-semibold"
-                    disabled={generateInvoiceMutation.isPending}
-                    onClick={() => generateInvoiceMutation.mutate(orderDetailsData.order._id)}
-                  >
-                    <FileText className="h-4 w-4 mr-1.5 text-primary" /> Generate GST Invoice
-                  </Button>
-                )}
+                {canCreateInvoice &&
+                  hasGstInvoices &&
+                  !orderDetailsData.order.invoiceNumber &&
+                  orderDetailsData.order.tax > 0 &&
+                  orderDetailsData.order.status === "completed" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-10 px-3 text-xs font-semibold"
+                      disabled={generateInvoiceMutation.isPending}
+                      onClick={() => generateInvoiceMutation.mutate(orderDetailsData.order._id)}
+                    >
+                      <FileText className="h-4 w-4 mr-1.5 text-primary" /> Generate GST Invoice
+                    </Button>
+                  )}
 
                 {canRefund && orderDetailsData.order.status === "completed" && (
                   <Button
@@ -1176,8 +875,11 @@ export default function OrdersPage() {
       {/* Void Bill Confirmation Modal */}
       <Modal
         open={!!voidTarget}
-        onClose={() => { setVoidTarget(null); setVoidReason(""); }}
-        title="Void Bill Confirmation"
+        onClose={() => {
+          setVoidTarget(null);
+          setVoidReason("");
+        }}
+        title="Void this bill?"
         size="md"
       >
         <div className="space-y-4 pt-1">
@@ -1187,8 +889,9 @@ export default function OrdersPage() {
               Permanent Action Warning
             </p>
             <p className="mt-1 text-destructive/90 leading-relaxed">
-              Bill <strong>{voidTarget?.orderNumber}</strong> ({formatCurrency(voidTarget?.total || 0, currency)}) will be permanently voided.
-              Inventory quantities for all billed items will be restored automatically to the outlet stock.
+              Bill <strong>{voidTarget?.orderNumber}</strong> ({formatCurrency(voidTarget?.total || 0, currency)})
+              will be permanently voided. Inventory quantities for all billed items will be restored automatically
+              to the outlet stock.
             </p>
           </div>
 
@@ -1206,7 +909,7 @@ export default function OrdersPage() {
                     "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer text-left",
                     voidReason === preset
                       ? "border-destructive bg-destructive/10 text-destructive font-bold"
-                      : "border-border/80 bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                      : "border-border/80 bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground",
                   )}
                 >
                   {preset}
@@ -1234,7 +937,10 @@ export default function OrdersPage() {
               variant="outline"
               size="sm"
               className="h-10 px-4"
-              onClick={() => { setVoidTarget(null); setVoidReason(""); }}
+              onClick={() => {
+                setVoidTarget(null);
+                setVoidReason("");
+              }}
             >
               Cancel
             </Button>
@@ -1254,8 +960,11 @@ export default function OrdersPage() {
       {/* Refund Bill Confirmation Modal */}
       <Modal
         open={!!refundTarget}
-        onClose={() => { setRefundTarget(null); setRefundReason(""); }}
-        title="Refund Bill Confirmation"
+        onClose={() => {
+          setRefundTarget(null);
+          setRefundReason("");
+        }}
+        title="Refund this bill?"
         size="md"
       >
         <div className="space-y-4 pt-1">
@@ -1265,8 +974,9 @@ export default function OrdersPage() {
               Refund & Stock Restoration
             </p>
             <p className="mt-1 opacity-90 leading-relaxed">
-              Bill <strong>{refundTarget?.orderNumber}</strong> ({formatCurrency(refundTarget?.total || 0, currency)}) will be marked as refunded.
-              Inventory quantities for billed items will be restored automatically to the outlet stock.
+              Bill <strong>{refundTarget?.orderNumber}</strong> (
+              {formatCurrency(refundTarget?.total || 0, currency)}) will be marked as refunded. Inventory quantities
+              for billed items will be restored automatically to the outlet stock.
             </p>
           </div>
 
@@ -1284,7 +994,7 @@ export default function OrdersPage() {
                     "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer text-left",
                     refundReason === preset
                       ? "border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-400 font-bold"
-                      : "border-border/80 bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                      : "border-border/80 bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground",
                   )}
                 >
                   {preset}
@@ -1312,7 +1022,10 @@ export default function OrdersPage() {
               variant="outline"
               size="sm"
               className="h-10 px-4"
-              onClick={() => { setRefundTarget(null); setRefundReason(""); }}
+              onClick={() => {
+                setRefundTarget(null);
+                setRefundReason("");
+              }}
             >
               Cancel
             </Button>
@@ -1320,7 +1033,9 @@ export default function OrdersPage() {
               size="sm"
               className="h-10 px-4 font-bold bg-amber-600 hover:bg-amber-700 text-white"
               disabled={refundReason.trim().length < 2 || refundMutation.isPending}
-              onClick={() => refundTarget && refundMutation.mutate({ id: refundTarget._id, reason: refundReason.trim() })}
+              onClick={() =>
+                refundTarget && refundMutation.mutate({ id: refundTarget._id, reason: refundReason.trim() })
+              }
             >
               {refundMutation.isPending ? "Refunding..." : "Confirm & Refund Bill"}
             </Button>

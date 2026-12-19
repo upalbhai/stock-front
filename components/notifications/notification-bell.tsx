@@ -1,15 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { Bell, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useFeature } from "@/hooks/useFeature";
-import { 
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
+import {
+    DropdownMenu,
+    DropdownMenuTrigger,
+    DropdownMenuContent,
 } from "@/components/ui/dropdown-menu";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,7 +44,7 @@ export function NotificationBell() {
   return (
     <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
       <DropdownMenuTrigger asChild>
-        <button className="relative p-2 text-zinc-600 hover:text-black hover:bg-zinc-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-zinc-800 rounded-full transition-colors focus:outline-none">
+        <button aria-label={`Notifications, ${unreadCount} unread`} className="relative grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground">
           <Bell className="w-5 h-5" />
           {unreadCount > 0 && (
             <Badge
@@ -57,7 +57,7 @@ export function NotificationBell() {
         </button>
       </DropdownMenuTrigger>
       
-      <DropdownMenuContent className="w-80 md:w-96 p-0 z-[100] border-none shadow-xl rounded-xl" align="end" sideOffset={8}>
+      <DropdownMenuContent className="w-96 max-w-[calc(100vw-1rem)] p-0 z-[100] border-none shadow-xl rounded-xl" align="end" sideOffset={8}>
         <Card className="flex flex-col border-none shadow-none rounded-xl overflow-hidden dark:bg-zinc-950">
           <div className="px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 flex justify-between items-center bg-zinc-50/50 dark:bg-zinc-900/50">
             <h3 className="font-bold text-sm flex items-center gap-2">

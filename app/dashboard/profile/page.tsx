@@ -1,4 +1,5 @@
 "use client";
+import { RecordHeader } from "@/components/ui/record-header";
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -6,16 +7,11 @@ import { useAuth } from "@/components/auth/auth-provider";
 import { authService } from "@/services/auth.service";
 import { userService } from "@/services/user.service";
 import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import { Card, CardContent } from "@/components/ui/card";
 import { SecuritySettings } from "@/components/settings/security-settings";
 import {
-  User,
-  Mail,
-  Phone,
   Building2,
   CheckCircle2,
   ShieldCheck,
@@ -28,15 +24,11 @@ import {
   Calendar,
   Layers,
   Sparkles,
-  Pencil,
   Store,
-  Clock,
   IdCard,
-  ShieldAlert,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { getErrorMessage } from "@/lib/error";
-import { cn } from "@/lib/utils";
 
 export default function ProfilePage() {
   const { user: authUser, token } = useAuth();
@@ -45,7 +37,11 @@ export default function ProfilePage() {
   const [showEditModal, setShowEditModal] = React.useState(false);
 
   // Fetch fresh user profile from /auth/me
-  const { data: meData, isLoading, refetch } = useQuery({
+  const {
+    data: meData,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: ["auth-me"],
     queryFn: () => authService.getMe(),
     staleTime: 5_000,
@@ -129,55 +125,24 @@ export default function ProfilePage() {
     : "Active Member";
 
   const businessDisplay =
-    user?.businessName ||
-    (user?.role === "superadmin" ? "Platform Administrator" : "Personal Workspace");
+    user?.businessName || (user?.role === "superadmin" ? "Platform Administrator" : "Personal Workspace");
 
   const outletsList = user?.outlets || [];
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-border/60">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">My Profile & Security</h1>
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold uppercase tracking-wider border",
-                roleConfig.badgeClass
-              )}
-            >
-              <RoleIcon className="h-3 w-3" />
-              {roleConfig.label}
-            </span>
-          </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            Personal identity credentials, store role assignments, security keys, and active device sessions.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isLoading}
-            className="h-10 px-3 gap-1.5 text-xs font-semibold border-border/80 hover:bg-muted/50 cursor-pointer"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", isLoading && "animate-spin text-primary")} />
-            <span>Refresh</span>
-          </Button>
-
-          <Button
-            size="sm"
-            onClick={() => setShowEditModal(true)}
-            className="h-10 px-4 gap-2 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm rounded-xl cursor-pointer"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-            <span>Edit Profile</span>
-          </Button>
-        </div>
-      </div>
+      <RecordHeader title="My profile">
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Refresh profile"
+          onClick={() => refetch()}
+          disabled={isLoading}
+        >
+          <RefreshCw />
+        </Button>
+        <Button onClick={() => setShowEditModal(true)}>Edit profile</Button>
+      </RecordHeader>
 
       {/* Identity Hero Card */}
       <div className="rounded-2xl border border-border/80 bg-card p-5 sm:p-6 shadow-2xs space-y-5">
@@ -194,9 +159,7 @@ export default function ProfilePage() {
 
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl font-bold tracking-tight text-foreground truncate">
-                  {displayName}
-                </h2>
+                <h2 className="text-xl font-bold tracking-tight text-foreground truncate">{displayName}</h2>
                 {user?.emailVerified ? (
                   <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                     <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
@@ -253,7 +216,11 @@ export default function ProfilePage() {
                 className="text-muted-foreground hover:text-foreground p-1 cursor-pointer shrink-0"
                 title="Copy email"
               >
-                {copiedField === "Email" ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedField === "Email" ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
               </button>
             )}
           </div>
@@ -275,7 +242,11 @@ export default function ProfilePage() {
                 className="text-muted-foreground hover:text-foreground p-1 cursor-pointer shrink-0"
                 title="Copy phone"
               >
-                {copiedField === "Phone" ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedField === "Phone" ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
               </button>
             ) : (
               <button
@@ -294,9 +265,7 @@ export default function ProfilePage() {
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
                 Organization
               </span>
-              <span className="text-xs font-bold text-foreground truncate block mt-1">
-                {businessDisplay}
-              </span>
+              <span className="text-xs font-bold text-foreground truncate block mt-1">{businessDisplay}</span>
             </div>
             <Building2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
           </div>
@@ -308,7 +277,11 @@ export default function ProfilePage() {
                 Plan Subscription
               </span>
               <span className="text-xs font-bold text-foreground truncate block capitalize mt-1">
-                {user?.planType ? `${user.planType} Plan` : (user?.role === "superadmin" ? "Enterprise Platform" : "Standard Plan")}
+                {user?.planType
+                  ? `${user.planType} Plan`
+                  : user?.role === "superadmin"
+                    ? "Enterprise Platform"
+                    : "Standard Plan"}
               </span>
             </div>
             <Layers className="h-4 w-4 text-primary shrink-0 mt-0.5" />
@@ -320,9 +293,7 @@ export default function ProfilePage() {
               <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
                 Registration Date
               </span>
-              <span className="text-xs font-bold text-foreground truncate block mt-1">
-                {memberSince}
-              </span>
+              <span className="text-xs font-bold text-foreground truncate block mt-1">{memberSince}</span>
             </div>
             <Calendar className="h-4 w-4 text-primary shrink-0 mt-0.5" />
           </div>

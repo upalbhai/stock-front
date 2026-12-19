@@ -9,7 +9,7 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Ta
   return (
     <TabsPrimitive.List
       className={cn(
-        "flex gap-1 rounded-2xl border border-border bg-surface/70 p-1.5 backdrop-blur",
+        "flex max-w-full flex-wrap gap-1 rounded-xl border border-border bg-card p-1",
         className
       )}
       {...props}
@@ -21,9 +21,9 @@ export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "flex-1 inline-flex items-center justify-center whitespace-nowrap rounded-xl px-4 py-2 text-sm font-medium text-muted-foreground transition select-none",
+        "flex-1 inline-flex items-center justify-center whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors select-none",
         "hover:text-foreground",
-        "data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs",
+        "data-[state=active]:bg-accent data-[state=active]:text-primary",
         className
       )}
       {...props}

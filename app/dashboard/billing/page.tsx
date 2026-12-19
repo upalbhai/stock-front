@@ -11,6 +11,7 @@ import { BillingCartPanel } from "@/components/billing/billing-cart-panel";
 import { BillingCategoryPanel } from "@/components/billing/billing-category-panel";
 import { BillingPaymentModal } from "@/components/billing/billing-payment-modal";
 import { MobileCartBar } from "@/components/billing/mobile-cart-bar";
+import { CheckoutSheet } from "@/components/billing/checkout-sheet";
 import { useBillingPage } from "@/hooks/use-billing-page";
 import { useGlobalBarcodeScanner } from "@/hooks/use-global-barcode-scanner";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -23,9 +24,10 @@ export default function BillingPage() {
   const canPrintBill = hasPermission("billing", "print");
   const canCreateInvoice = hasPermission("invoices", "create");
   const [showPrinterSettings, setShowPrinterSettings] = useState(false);
+  const [review, setReview] = useState(false);
 
   // Enable global physical barcode scanner listening on the entire billing page
-  useGlobalBarcodeScanner(b.handleBarcodeScanned, !b.showScanner);
+  useGlobalBarcodeScanner(b.handleBarcodeScanned, !b.showScanner && !b.showPaymentView && !review);
 
   // POS hotkey: F8 to proceed to payment settlement
   useEffect(() => {
@@ -33,6 +35,7 @@ export default function BillingPage() {
       if (e.key === "F8") {
         e.preventDefault();
         if (canCreateBill && b.billing.items.length > 0) {
+          setReview(false);
           b.setShowPaymentView(true);
         }
       }
@@ -42,27 +45,19 @@ export default function BillingPage() {
   }, [canCreateBill, b.billing.items.length, b.setShowPaymentView]);
 
   const cartDispatch = {
-    setBillingMode: (mode: Parameters<typeof b.setBillingMode>[0]) =>
-      b.dispatch(b.setBillingMode(mode)),
+    setBillingMode: (mode: Parameters<typeof b.setBillingMode>[0]) => b.dispatch(b.setBillingMode(mode)),
     setDiscount: (n: number) => b.dispatch(b.setDiscount(n)),
     setTaxEnabled: (v: boolean) => b.dispatch(b.setTaxEnabled(v)),
     setTaxRate: (n: number) => b.dispatch(b.setTaxRate(n)),
-    setTaxMode: (m: Parameters<typeof b.setTaxMode>[0]) =>
-      b.dispatch(b.setTaxMode(m)),
-    setPaymentMethod: (m: Parameters<typeof b.setPaymentMethod>[0]) =>
-      b.dispatch(b.setPaymentMethod(m)),
+    setTaxMode: (m: Parameters<typeof b.setTaxMode>[0]) => b.dispatch(b.setTaxMode(m)),
+    setPaymentMethod: (m: Parameters<typeof b.setPaymentMethod>[0]) => b.dispatch(b.setPaymentMethod(m)),
     setCreditSale: (v: boolean) => b.dispatch(b.setCreditSale(v)),
     setAmountReceived: (n: number) => b.dispatch(b.setAmountReceived(n)),
-    setGenerateGstInvoice: (v: boolean) =>
-      b.dispatch(b.setGenerateGstInvoice(v)),
-    setPaymentAmount: (p: Parameters<typeof b.setPaymentAmount>[0]) =>
-      b.dispatch(b.setPaymentAmount(p)),
-    selectCustomer: (c: Parameters<typeof b.selectCustomer>[0]) =>
-      b.dispatch(b.selectCustomer(c)),
-    updateQty: (p: Parameters<typeof b.updateQty>[0]) =>
-      b.dispatch(b.updateQty(p)),
-    updateLinePrice: (p: Parameters<typeof b.updateLinePrice>[0]) =>
-      b.dispatch(b.updateLinePrice(p)),
+    setGenerateGstInvoice: (v: boolean) => b.dispatch(b.setGenerateGstInvoice(v)),
+    setPaymentAmount: (p: Parameters<typeof b.setPaymentAmount>[0]) => b.dispatch(b.setPaymentAmount(p)),
+    selectCustomer: (c: Parameters<typeof b.selectCustomer>[0]) => b.dispatch(b.selectCustomer(c)),
+    updateQty: (p: Parameters<typeof b.updateQty>[0]) => b.dispatch(b.updateQty(p)),
+    updateLinePrice: (p: Parameters<typeof b.updateLinePrice>[0]) => b.dispatch(b.updateLinePrice(p)),
     removeItem: (id: string) => b.dispatch(b.removeItem(id)),
     clearBill: () => b.dispatch(b.clearBill()),
   };
@@ -126,8 +121,8 @@ export default function BillingPage() {
             } else {
               // Toggle category
               b.setSelectedCategoryOption(option);
-              b.setSelectedCategoryIds((prev: string[]) => 
-                prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id]
+              b.setSelectedCategoryIds((prev: string[]) =>
+                prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id],
               );
             }
             b.setProdPage(1);
@@ -158,10 +153,10 @@ export default function BillingPage() {
         </div>
 
         <div className="hidden min-h-0 w-80 shrink-0 flex-col overflow-hidden xl:w-96 lg:flex">
-          <BillingCartPanel 
-            variant="desktop" 
+          <BillingCartPanel
+            variant="desktop"
             onProceedToPayment={() => b.setShowPaymentView(true)}
-            {...sharedCartProps} 
+            {...sharedCartProps}
           />
         </div>
       </div>
@@ -170,7 +165,17 @@ export default function BillingPage() {
         itemCount={b.cartItemCount}
         total={b.total}
         hidden={b.showPaymentView}
-        onOpenCheckout={() => b.setShowPaymentView(true)}
+        onOpenCheckout={() => setReview(true)}
+      />
+
+      <CheckoutSheet
+        open={review}
+        onOpenChange={setReview}
+        {...sharedCartProps}
+        onProceedToPayment={() => {
+          setReview(false);
+          b.setShowPaymentView(true);
+        }}
       />
 
       <BillingPaymentModal
@@ -197,8 +202,7 @@ export default function BillingPage() {
         product={b.unitPickProduct}
         onClose={() => b.setUnitPickProduct(null)}
         onConfirm={(option, qty) => {
-          if (b.unitPickProduct)
-            b.addProductToCart(b.unitPickProduct, option, qty);
+          if (b.unitPickProduct) b.addProductToCart(b.unitPickProduct, option, qty);
         }}
       />
 

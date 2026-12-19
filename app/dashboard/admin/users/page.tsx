@@ -31,6 +31,7 @@ import {
   Info,
   LogIn,
   Briefcase,
+  MoreVertical,
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "react-hot-toast";
@@ -39,6 +40,8 @@ import { DataTable } from "@/components/ui/data-table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { DialogTrigger, Dialog as AriaDialog, Button as AriaButton } from "react-aria-components";
+import { Popover } from "@/components/ui/aria-popover";
 import { useAuth } from "@/components/auth/auth-provider";
 import { userService } from "@/services/user.service";
 import { adminService } from "@/services/admin.service";
@@ -70,6 +73,11 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useQueryState("search", parseAsString.withDefault(""));
   const [roleFilter, setRoleFilter] = React.useState<string>("all");
   const [businessFilter, setBusinessFilter] = React.useState<string>("all");
+  const [page, setPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState(10);
+  React.useEffect(() => {
+    setPage(1);
+  }, [search, roleFilter, businessFilter]);
   const [impersonatingId, setImpersonatingId] = React.useState<string | null>(null);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
 
@@ -467,11 +475,10 @@ export default function AdminUsersPage() {
             <button
               type="button"
               onClick={() => setActiveTab("users")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === "users"
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${activeTab === "users"
                   ? "bg-background text-foreground shadow-2xs ring-1 ring-border/80"
                   : "text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               <Users className="h-3.5 w-3.5" />
               <span>Users Directory</span>
@@ -483,11 +490,10 @@ export default function AdminUsersPage() {
             <button
               type="button"
               onClick={() => setActiveTab("roles")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === "roles"
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${activeTab === "roles"
                   ? "bg-background text-foreground shadow-2xs ring-1 ring-border/80"
                   : "text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
               <span>Platform Admin Roles (RBAC)</span>
@@ -509,11 +515,10 @@ export default function AdminUsersPage() {
             <button
               type="button"
               onClick={() => setRoleFilter("all")}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all cursor-pointer shrink-0 ${
-                roleFilter === "all"
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all cursor-pointer shrink-0 ${roleFilter === "all"
                   ? "bg-primary/10 text-primary border-primary/30 font-semibold shadow-2xs ring-1 ring-primary/20"
                   : "bg-muted/30 border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted/60"
-              }`}
+                }`}
             >
               <Users className="h-3.5 w-3.5" />
               <span>All Accounts</span>
@@ -525,11 +530,10 @@ export default function AdminUsersPage() {
             <button
               type="button"
               onClick={() => setRoleFilter("agent")}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all cursor-pointer shrink-0 ${
-                roleFilter === "agent"
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all cursor-pointer shrink-0 ${roleFilter === "agent"
                   ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 font-semibold shadow-2xs ring-1 ring-amber-500/20"
                   : "bg-muted/30 border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted/60"
-              }`}
+                }`}
             >
               <Briefcase className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
               <span>Partner Agents</span>
@@ -541,11 +545,10 @@ export default function AdminUsersPage() {
             <button
               type="button"
               onClick={() => setRoleFilter("owner")}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all cursor-pointer shrink-0 ${
-                roleFilter === "owner"
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all cursor-pointer shrink-0 ${roleFilter === "owner"
                   ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-semibold shadow-2xs ring-1 ring-emerald-500/20"
                   : "bg-muted/30 border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted/60"
-              }`}
+                }`}
             >
               <Building2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Business Owners</span>
@@ -557,11 +560,10 @@ export default function AdminUsersPage() {
             <button
               type="button"
               onClick={() => setRoleFilter("staff")}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all cursor-pointer shrink-0 ${
-                roleFilter === "staff"
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all cursor-pointer shrink-0 ${roleFilter === "staff"
                   ? "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30 font-semibold shadow-2xs ring-1 ring-sky-500/20"
                   : "bg-muted/30 border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted/60"
-              }`}
+                }`}
             >
               <UserCheck className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
               <span>Store Managers & Staff</span>
@@ -573,11 +575,10 @@ export default function AdminUsersPage() {
             <button
               type="button"
               onClick={() => setRoleFilter("superadmin")}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all cursor-pointer shrink-0 ${
-                roleFilter === "superadmin"
+              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-all cursor-pointer shrink-0 ${roleFilter === "superadmin"
                   ? "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30 font-semibold shadow-2xs ring-1 ring-purple-500/20"
                   : "bg-muted/30 border-border/80 text-muted-foreground hover:text-foreground hover:bg-muted/60"
-              }`}
+                }`}
             >
               <Shield className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400" />
               <span>System Administrators</span>
@@ -629,8 +630,16 @@ export default function AdminUsersPage() {
           </div>
 
           <DataTable
-            data={filteredUsers}
+            data={filteredUsers.slice((page - 1) * pageSize, page * pageSize)}
             loading={isUsersLoading}
+            totalItems={filteredUsers.length}
+            page={Math.min(page, Math.max(1, Math.ceil(filteredUsers.length / pageSize)))}
+            limit={pageSize}
+            onPageChange={(nextPage) => setPage(nextPage)}
+            onLimitChange={(nextSize) => {
+              setPageSize(nextSize);
+              setPage(1);
+            }}
             emptyMessage="No registered users found matching the filter."
             columns={[
               {
@@ -646,15 +655,14 @@ export default function AdminUsersPage() {
                   return (
                     <div className="flex items-center gap-3 py-1">
                       <div
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-bold text-sm shadow-2xs ${
-                          isPrimary
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-bold text-sm shadow-2xs ${isPrimary
                             ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/40"
                             : isSuper
-                            ? "bg-purple-500/15 text-purple-600 dark:text-purple-400 ring-1 ring-purple-500/30"
-                            : isAgent
-                            ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/30"
-                            : "bg-primary/10 text-primary ring-1 ring-primary/20"
-                        }`}
+                              ? "bg-purple-500/15 text-purple-600 dark:text-purple-400 ring-1 ring-purple-500/30"
+                              : isAgent
+                                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/30"
+                                : "bg-primary/10 text-primary ring-1 ring-primary/20"
+                          }`}
                       >
                         {isPrimary ? (
                           <Crown className="h-5 w-5 text-amber-500" />
@@ -809,11 +817,24 @@ export default function AdminUsersPage() {
                           </span>
                         )}
                       </div>
-                      {outlets.length > 0 && (
-                        <span className="text-[10px] text-muted-foreground truncate max-w-[160px]">
-                          {outlets.map((o: any) => o.name || "Outlet").join(", ")}
-                        </span>
-                      )}
+                      {(() => {
+                        const uniqueOutletNames = Array.from(
+                          new Set(
+                            outlets
+                              .map((o: any) => (o?.name || "").trim())
+                              .filter(
+                                (n: string) =>
+                                  n && n.toLowerCase() !== String(bizName).trim().toLowerCase()
+                              )
+                          )
+                        );
+                        if (uniqueOutletNames.length === 0) return null;
+                        return (
+                          <span className="text-[10px] text-muted-foreground truncate max-w-[160px]">
+                            {uniqueOutletNames.join(", ")}
+                          </span>
+                        );
+                      })()}
                     </div>
                   );
                 },
@@ -824,9 +845,8 @@ export default function AdminUsersPage() {
                 render: (u: any) => (
                   <div className="inline-flex items-center gap-1.5 py-1">
                     <span
-                      className={`h-2 w-2 rounded-full ${
-                        u.isActive ? "bg-emerald-500" : "bg-destructive"
-                      }`}
+                      className={`h-2 w-2 rounded-full ${u.isActive ? "bg-emerald-500" : "bg-destructive"
+                        }`}
                     />
                     <Badge
                       variant={u.isActive ? "soft" : "danger"}
@@ -846,74 +866,91 @@ export default function AdminUsersPage() {
                   const isSelf = u._id === currentUser?.id || u._id === (currentUser as any)?.userId;
                   const canImpersonate = !isSelf && !isPrimary;
 
-                  return (
-                    <div className="flex items-center justify-end gap-1.5 pr-3">
-                      {canImpersonate && (
-                        <Button
-                          variant="outline"
-                          size="xs"
-                          onClick={() => handleImpersonate(u)}
-                          disabled={impersonatingId !== null}
-                          className="gap-1 text-xs px-2.5 h-7.5 cursor-pointer border-purple-500/30 text-purple-700 dark:text-purple-300 hover:bg-purple-500/10 hover:border-purple-500/50"
-                          title={`Impersonate ${u.name}`}
-                        >
-                          <LogIn className="h-3 w-3" />
-                          <span>{impersonatingId === u._id ? "Logging In..." : "Impersonate"}</span>
-                        </Button>
-                      )}
-
-                      {!isSuperAdmin ? (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="xs"
-                            onClick={() => {
-                              setPasswordUser(u);
-                              setShowPasswordModal(true);
-                            }}
-                            className="gap-1 text-xs px-2.5 h-7.5 cursor-pointer hover:bg-primary/10 hover:text-primary hover:border-primary/30"
-                            title="Change user password"
-                          >
-                            <Key className="h-3 w-3" />
-                            <span>Password</span>
-                          </Button>
-
-                          <Button
-                            variant="ghost"
-                            size="xs"
-                            onClick={() => handleOpenPurge(u)}
-                            className="gap-1 text-xs px-2.5 h-7.5 text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-                            title="Cascade delete all user and tenant data"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                            <span className="hidden xl:inline">Purge</span>
-                          </Button>
-                        </>
-                      ) : isPrimary ? (
+                  if (isSuperAdmin && isPrimary) {
+                    return (
+                      <div className="flex items-center justify-end pr-3">
                         <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 px-2 py-1 rounded-md">
                           <Crown className="h-3 w-3" />
                           Root Protected
                         </span>
-                      ) : (
-                        <div className="flex items-center gap-1.5">
-                          <Button
-                            variant="outline"
-                            size="xs"
-                            onClick={() => {
-                              setPasswordUser(u);
-                              setShowPasswordModal(true);
-                            }}
-                            className="gap-1 text-xs px-2 h-7 cursor-pointer"
-                            title="Update password"
-                          >
-                            <Key className="h-3 w-3" />
-                            <span>Reset</span>
-                          </Button>
-                          <span className="text-[10px] font-mono text-muted-foreground/80 italic px-1.5 py-0.5 rounded bg-muted/40 border border-border/60">
-                            Sub-Admin
-                          </span>
-                        </div>
-                      )}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="flex items-center justify-end pr-3">
+                      <DialogTrigger>
+                        <AriaButton
+                          aria-label={`Actions for ${u.name}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 bg-background text-muted-foreground hover:bg-muted hover:text-foreground transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </AriaButton>
+                        <Popover placement="bottom end" className="w-48 p-1.5 rounded-xl border border-border/80 bg-popover shadow-lg">
+                          <AriaDialog className="outline-none flex flex-col gap-1">
+                            {({ close }) => (
+                              <>
+                                {canImpersonate && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      close();
+                                      handleImpersonate(u);
+                                    }}
+                                    disabled={impersonatingId !== null}
+                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-purple-700 dark:text-purple-300 hover:bg-purple-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                                  >
+                                    <LogIn className="h-3.5 w-3.5 shrink-0" />
+                                    <span>{impersonatingId === u._id ? "Logging In..." : "Impersonate"}</span>
+                                  </button>
+                                )}
+
+                                {!isSuperAdmin ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        close();
+                                        setPasswordUser(u);
+                                        setShowPasswordModal(true);
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
+                                    >
+                                      <Key className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                      <span>Password</span>
+                                    </button>
+                                    <div className="my-0.5 h-px bg-border/60" />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        close();
+                                        handleOpenPurge(u);
+                                      }}
+                                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                                      <span>Purge</span>
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      close();
+                                      setPasswordUser(u);
+                                      setShowPasswordModal(true);
+                                    }}
+                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
+                                  >
+                                    <Key className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                    <span>Reset Password</span>
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </AriaDialog>
+                        </Popover>
+                      </DialogTrigger>
                     </div>
                   );
                 },
@@ -1227,18 +1264,16 @@ export default function AdminUsersPage() {
                     <div
                       key={mod.key}
                       onClick={() => toggleRoleModule(mod.key)}
-                      className={`flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer transition-all ${
-                        isChecked
+                      className={`flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer transition-all ${isChecked
                           ? "bg-primary/10 border-primary/40 text-foreground"
                           : "bg-muted/20 border-border/70 text-muted-foreground hover:bg-muted/50"
-                      }`}
+                        }`}
                     >
                       <div
-                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
-                          isChecked
+                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${isChecked
                             ? "bg-primary border-primary text-primary-foreground"
                             : "border-border bg-background"
-                        }`}
+                          }`}
                       >
                         {isChecked && <Check className="h-3 w-3" />}
                       </div>
@@ -1269,8 +1304,8 @@ export default function AdminUsersPage() {
                 {saveRoleMutation.isPending
                   ? "Saving Role..."
                   : editingRoleId
-                  ? "Save Changes"
-                  : "Create Platform Role"}
+                    ? "Save Changes"
+                    : "Create Platform Role"}
               </Button>
             </div>
           </form>
@@ -1355,7 +1390,7 @@ export default function AdminUsersPage() {
                         <span className="font-bold text-destructive">{count}</span>
                       </div>
                     ))}
-                  </div>
+                </div>
               )}
 
               <div className="pt-2">

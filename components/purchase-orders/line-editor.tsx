@@ -66,6 +66,7 @@ export function LineEditor({ line, currency, pricing, onChange, onReplace, onRem
         {options.length > 1 && product ? (
           <Field label="Unit">
             <OrderSelect
+              aria-label="Unit"
               value={line.packagingUnitId || "base"}
               onChange={(event) => {
                 const option = options.find((unit) => unit.key === event.target.value);

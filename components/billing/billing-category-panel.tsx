@@ -210,13 +210,13 @@ export function BillingCategoryPanel({
       </aside>
 
       {/* ─── MOBILE/TABLET: Horizontal pill bar ─── */}
-      <div className="flex lg:hidden shrink-0 gap-1.5 overflow-x-auto p-1.5 scrollbar-none items-center">
+      <div className="flex lg:hidden shrink-0 gap-1.5 overflow-x-auto px-1 items-center">
         {/* All pill */}
         <button
           type="button"
           onClick={() => onSelectCategory(null, null)}
           className={cn(
-            "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 whitespace-nowrap cursor-pointer",
+            "min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap",
             isAllSelected
               ? "bg-primary text-primary-foreground shadow-xs"
               : "bg-muted/80 text-foreground/80 border border-border/60 hover:bg-muted hover:text-foreground"
@@ -237,7 +237,7 @@ export function BillingCategoryPanel({
                 onSelectCategory(catId, { ...cat, id: catId })
               }
               className={cn(
-                "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all duration-150 whitespace-nowrap cursor-pointer",
+                "min-h-11 shrink-0 rounded-lg border bg-card px-3 text-sm font-medium whitespace-nowrap",
                 isActive
                   ? "bg-primary text-primary-foreground shadow-xs font-semibold"
                   : "bg-muted/80 text-foreground/80 border border-border/60 hover:bg-muted hover:text-foreground"

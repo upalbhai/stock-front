@@ -1,22 +1,16 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableHead,
-  TableRow,
-  TableCell,
-} from "@/components/ui/table";
+import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, Filter as FilterIcon, XIcon } from "lucide-react";
+import { Search, RefreshCw, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetClose, SheetFooter } from "@/components/ui/sheet";
+import { Pagination } from "./pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export interface ColumnDef<T> {
+  mobile?: "primary" | "summary" | "details" | "actions";
   header: React.ReactNode | string;
   id?: string;
   key?: string; // Legacy compatibility
@@ -85,7 +79,7 @@ export function DataTable<T>({
   refetchIntervalSeconds = 15,
   placeholderText = "Search...",
   emptyStateText,
-  emptyStateIcon = "📋", // Default legacy icon
+  emptyStateIcon,
   hidePagination: newHidePagination,
   onRowClick,
   filters,
@@ -97,363 +91,456 @@ export function DataTable<T>({
   hasActiveFilters = false,
   onClearFilters,
 }: DataTableProps<T>) {
-  // Normalize legacy props
-  const finalIsLoading = newIsLoading ?? loading;
-  const finalEmptyText = emptyStateText ?? emptyMessage;
-  const finalHidePagination = newHidePagination ?? (!onPageChange);
-
+  const busy = newIsLoading ?? loading;
+  const rows = Array.isArray(data) ? data : [];
   const [localSearch, setLocalSearch] = useState(searchQuery);
   const [countdown, setCountdown] = useState(0);
-  const [expandedRows, setExpandedRows] = useState<Set<string | number>>(new Set());
-  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [expanded, setExpanded] = useState<Set<React.Key>>(new Set());
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const container = useRef<HTMLDivElement>(null);
+  const tableMinWidth = columns.length <= 3 ? 460 : columns.length <= 5 ? 700 : 880;
+  const [layout, setLayout] = useState<{
+    mode: "phone" | "tablet" | "desktop";
+    narrowFields: boolean;
+  }>({ mode: "phone", narrowFields: true });
+
+  useEffect(() => {
+    const element = container.current;
+    if (!element) return;
+
+    const applyWidth = (width: number) => {
+      const mode = width >= tableMinWidth ? "desktop" : width >= 560 ? "tablet" : "phone";
+      const narrowFields = width < 380;
+      setLayout((current) =>
+        current.mode === mode && current.narrowFields === narrowFields
+          ? current
+          : { mode, narrowFields },
+      );
+    };
+
+    // Measure immediately to avoid flashing cards on desktop, then follow container resizes.
+    applyWidth(element.getBoundingClientRect().width);
+    const observer = new ResizeObserver(([entry]) => applyWidth(entry.contentRect.width));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [tableMinWidth]);
+
+  const compact = layout.mode !== "desktop";
+  const isPhone = layout.mode === "phone";
+  const isTablet = layout.mode === "tablet";
 
   useEffect(() => {
     setLocalSearch(searchQuery);
+    return () => clearTimeout(timer.current);
   }, [searchQuery]);
 
   useEffect(() => {
-    if (countdown <= 0) return;
-    const timer = setInterval(() => setCountdown((prev) => prev - 1), 1000);
-    return () => clearInterval(timer);
+    if (!countdown) return;
+    const id = setTimeout(() => setCountdown((value) => value - 1), 1000);
+    return () => clearTimeout(id);
   }, [countdown]);
 
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setLocalSearch(val);
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    debounceTimerRef.current = setTimeout(() => {
-      onSearchChange?.(val);
+  function search(value: string) {
+    clearTimeout(timer.current);
+    setLocalSearch(value);
+    const apply = () => {
+      onSearchChange?.(value);
       onPageChange?.(1);
-    }, 400);
-  };
+    };
+    if (value) timer.current = setTimeout(apply, 350);
+    else apply();
+  }
 
-  const handleManualRefetch = () => {
-    onRefetch?.();
-    setCountdown(refetchIntervalSeconds);
-  };
-
-  const toggleRow = (e: React.MouseEvent, key: string | number) => {
-    e.stopPropagation();
-    setExpandedRows(prev => {
-      const next = new Set(prev);
+  function toggle(key: React.Key) {
+    setExpanded((current) => {
+      const next = new Set(current);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
-  };
-
-  const totalPages = Math.max(1, Math.ceil(totalItems / limit));
-
-  // Legacy error state
-  if (error) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-danger/40 bg-danger/5 py-16 text-center">
-        <p className="text-4xl">⚠️</p>
-        <p className="mt-3 font-medium text-danger">{errorMessage || "Failed to load data."}</p>
-      </div>
-    );
   }
 
+  const fields = columns.map((column, index) => {
+    const key = column.key ?? column.id ?? column.accessorKey?.toString() ?? String(index);
+    const action = key === "actions" || column.header === "Actions" || column.header === "";
+    const mobile =
+      column.mobile ??
+      (action ? "actions" : index === 0 ? "primary" : index <= 2 || columns.length <= 5 ? "summary" : "details");
+    const render = (row: T) =>
+      column.render ? column.render(row) : String(row[column.accessorKey ?? (key as keyof T)] ?? "");
+    return { ...column, key, mobile, render };
+  });
+  const primary = fields.filter((f) => f.mobile === "primary");
+  const summary = fields.filter((f) => f.mobile === "summary");
+  const details = fields.filter((f) => f.mobile === "details");
+  const actions = fields.filter((f) => f.mobile === "actions");
+  const expandableRow = expandable && renderSubComponent;
+  const rowKey = (row: T, index: number) =>
+    keyExtractor?.(row) ?? (row as { _id?: string })._id ?? `${page}-${index}`;
+  const clear = hasActiveFilters && onClearFilters && (
+    <Button
+      type="button"
+      variant="ghost"
+      onClick={onClearFilters}
+      className={cn("text-primary", isPhone && "min-h-11")}
+    >
+      Clear filters
+    </Button>
+  );
+  const pages = Math.max(1, Math.ceil(totalItems / Math.max(limit, 1)));
+  const first = (page - 1) * limit;
+  const changePage = (value: number) => {
+    onPageChange?.(value);
+    if ((container.current?.getBoundingClientRect().top ?? 0) < 0)
+      container.current?.scrollIntoView({ block: "start" });
+  };
+
   return (
-    <div className={cn("w-full bg-card border border-border rounded-xl overflow-hidden shadow-sm", className)}>
-      {/* Top Header Bar */}
+    <div
+      ref={container}
+      aria-busy={busy}
+      className={cn("w-full min-w-0 scroll-mt-3 rounded-xl border bg-card text-sm", className)}
+    >
       {(title || description || onSearchChange || onRefetch || filters || headerActions) && (
-        <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 p-4 md:p-5 border-b border-border bg-muted dark:bg-muted">
-          {(title || description) && (!onSearchChange && !filters) ? (
-            <div className="flex items-center justify-between gap-4 w-full">
-              <div className="min-w-0">
-                {title && <h3 className="text-sm font-semibold tracking-tight text-foreground">{title}</h3>}
-                {description && <p className="text-[11px] text-muted-foreground mt-0.5">{description}</p>}
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {headerActions}
-                {onRefetch && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleManualRefetch}
-                    disabled={finalIsLoading || countdown > 0}
-                    className="h-9 px-2 md:px-3 gap-2 font-semibold text-muted-foreground dark:text-muted-foreground border-border active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                    title={countdown > 0 ? `Refetch (${countdown}s)` : "Refetch list"}
-                  >
-                    <RefreshCw className={`w-4 h-4 md:w-3.5 md:h-3.5 ${finalIsLoading ? "animate-spin" : ""}`} />
-                    <span className="hidden md:inline">{countdown > 0 ? `Refetch (${countdown}s)` : "Refetch"}</span>
-                  </Button>
-                )}
-              </div>
+        <div className="space-y-3 border-b p-3 sm:p-4 print:break-after-avoid print:py-1">
+          {(title || description) && (
+            <div>
+              {title && <h2 className="text-base font-semibold">{title}</h2>}
+              {description && <p className="text-muted-foreground">{description}</p>}
             </div>
-          ) : (
-            <div className="flex flex-row items-center gap-2 md:gap-4 flex-1 min-w-0">
-              {/* Main Search Input */}
-              {onSearchChange && (
-                <div className="relative flex-1 min-w-0">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
-                  <Input
-                    className="pl-9 h-9 text-xs sm:text-sm bg-background border-border focus-visible:ring-offset-0 w-full"
-                    placeholder={placeholderText}
-                    value={localSearch}
-                    onChange={handleSearchChange}
-                  />
-                </div>
-              )}
-
-              {/* Dynamic Extra Filters (Desktop Inline) */}
-              {filters && (
-                <div className="hidden lg:flex flex-wrap items-center gap-2">
-                  {filters}
-                  {onClearFilters && hasActiveFilters && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={onClearFilters}
-                      className="h-9 px-3 text-xs text-muted-foreground hover:text-foreground cursor-pointer font-medium"
-                    >
-                      Clear Filters
-                    </Button>
-                  )}
-                </div>
-              )}
-
-              {/* Action Buttons (Right Aligned) */}
-              <div className="flex items-center gap-2 justify-end shrink-0 ml-auto">
-                {headerActions}
-                
-                {/* Mobile Filter Trigger */}
-                {filters && (
-                  <div className="lg:hidden animate-in fade-in zoom-in-95 duration-150">
-                    <Sheet>
-                      <SheetTrigger asChild>
-                        <Button variant="outline" size="icon" className="h-9 w-9 border-border relative">
-                          <FilterIcon className="w-4 h-4 text-muted-foreground dark:text-muted-foreground" />
-                          {hasActiveFilters && (
-                            <span className="absolute top-1 right-1 flex h-2 w-2">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
-                              <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500"></span>
-                            </span>
-                          )}
-                        </Button>
-                      </SheetTrigger>
-                      <SheetContent side="bottom" className="p-0 rounded-t-xl">
-                        <SheetHeader className="px-4 py-3 border-b border-border bg-muted dark:bg-muted">
-                          <div className="flex items-center justify-between">
-                            <SheetTitle className="text-base font-bold">Filters</SheetTitle>
-                          </div>
-                        </SheetHeader>
-                        <div className="p-4 flex flex-col gap-4 min-h-[50vh] max-h-[70vh] overflow-y-auto">
-                          {filters}
-                        </div>
-                        <SheetFooter className="p-4 border-t border-border mt-auto flex flex-row items-center gap-2">
-                          {onClearFilters && hasActiveFilters && (
-                            <Button
-                              variant="outline"
-                              onClick={onClearFilters}
-                              className="flex-1 font-bold border-border text-muted-foreground hover:text-foreground"
-                            >
-                              Clear
-                            </Button>
-                          )}
-                          <SheetClose asChild>
-                            <Button className="flex-1 font-bold">
-                              Apply
-                            </Button>
-                          </SheetClose>
-                        </SheetFooter>
-                      </SheetContent>
-                    </Sheet>
-                  </div>
-                )}
-
-                {/* Refetch Trigger */}
-                {onRefetch && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleManualRefetch}
-                    disabled={finalIsLoading || countdown > 0}
-                    className="h-9 px-2 md:px-3 gap-2 font-semibold text-muted-foreground dark:text-muted-foreground border-border active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                    title={countdown > 0 ? `Refetch (${countdown}s)` : "Refetch list"}
+          )}
+          <div className="flex flex-wrap items-center gap-2 empty:hidden">
+            {onSearchChange && (
+              <div className={cn("relative min-w-0", isPhone ? "w-full" : "flex-1 basis-48")}>
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  aria-label={placeholderText}
+                  placeholder={isPhone && placeholderText.length > 26 ? "Search..." : placeholderText}
+                  value={localSearch}
+                  onChange={(e) => search(e.target.value)}
+                  className={cn("pl-9", isPhone && "min-h-11", localSearch && "pr-11")}
+                />
+                {localSearch && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => search("")}
+                    className="absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-r-lg"
                   >
-                    <RefreshCw className={`w-4 h-4 md:w-3.5 md:h-3.5 ${finalIsLoading ? "animate-spin" : ""}`} />
-                    <span className="hidden md:inline">{countdown > 0 ? `Refetch (${countdown}s)` : "Refetch"}</span>
-                  </Button>
+                    <X aria-hidden="true" className="size-4" />
+                  </button>
                 )}
               </div>
+            )}
+            <div className={cn("flex flex-wrap items-center gap-2 empty:hidden", isPhone && "w-full")}>
+              {filters && (
+                <Button
+                  type="button"
+                  variant={hasActiveFilters ? "secondary" : "outline"}
+                  aria-label={hasActiveFilters ? "Filters applied" : "Filters"}
+                  aria-expanded={showFilters}
+                  onClick={() => setShowFilters(!showFilters)}
+                  className={cn(
+                    "gap-2",
+                    isPhone && "min-h-11 px-3",
+                    hasActiveFilters && "border-primary text-primary",
+                  )}
+                >
+                  <SlidersHorizontal aria-hidden="true" className="size-4" />
+                  <span>Filters</span>
+                  {hasActiveFilters && <span aria-hidden="true" className="size-2 rounded-full bg-primary" />}
+                </Button>
+              )}
+              {clear}
+              {onRefetch && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  title="Refresh"
+                  aria-label="Refresh"
+                  disabled={busy || countdown > 0}
+                  onClick={() => {
+                    onRefetch();
+                    setCountdown(Math.max(0, refetchIntervalSeconds));
+                  }}
+                  className={cn(isPhone && "min-h-11 min-w-11")}
+                >
+                  {countdown ? (
+                    <span className="text-xs tabular-nums">{countdown}s</span>
+                  ) : (
+                    <RefreshCw aria-hidden="true" className="size-4" />
+                  )}
+                </Button>
+              )}
+              {headerActions && (
+                <div className={cn("flex flex-wrap items-center gap-2", isPhone && "ml-auto [&>*]:min-h-11")}>
+                  {headerActions}
+                </div>
+              )}
+            </div>
+          </div>
+          {showFilters && (
+            <div
+              className={cn(
+                "flex gap-3 border-t pt-3 [&>*]:min-w-0 [&>*]:max-w-full",
+                isPhone ? "flex-col items-stretch" : "flex-wrap items-end",
+              )}
+            >
+              {filters}
             </div>
           )}
         </div>
       )}
-
-      {/* Table Content */}
-      <div className="overflow-auto max-h-[calc(100vh-250px)] w-full relative">
-        <Table className="min-w-[650px] w-full">
-          <TableHeader className="bg-[#F8FAFC] dark:bg-zinc-900 sticky top-0 z-10 shadow-sm">
-            <TableRow className="border-border hover:bg-transparent">
-              {expandable && <TableHead className="w-10 px-2" />}
-              {(Array.isArray(columns) ? columns : []).map((col, idx) => {
-                const cellKey = col.key || col.id || col.accessorKey?.toString() || idx.toString();
-                return (
-                  <TableHead key={cellKey} className={cn("font-semibold text-zinc-700 dark:text-zinc-300", col.className)}>
-                    {col.header}
-                  </TableHead>
-                );
-              })}
+      {error ? (
+        <div role="alert" className="space-y-3 px-4 py-10 text-center">
+          <p>{errorMessage || "Could not load records."}</p>
+          {onRefetch && (
+            <Button type="button" variant="outline" onClick={onRefetch} className={cn(isPhone && "min-h-11")}>
+              Try again
+            </Button>
+          )}
+        </div>
+      ) : busy ? (
+        <div
+          role="status"
+          className={cn(
+            "p-3 sm:p-4",
+            isTablet ? "grid grid-cols-2 gap-3" : "space-y-3",
+          )}
+        >
+          <span className="sr-only">Loading records</span>
+          {[1, 2, 3, ...(isTablet ? [4] : [])].map((i) => (
+            <Skeleton key={i} className={compact ? "h-24 rounded-lg" : "h-12"} />
+          ))}
+        </div>
+      ) : !rows.length ? (
+        <div
+          role="status"
+          className="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center text-muted-foreground"
+        >
+          {typeof emptyStateIcon !== "string" && emptyStateIcon}
+          <p className="max-w-sm">{emptyStateText ?? emptyMessage}</p>
+          {searchQuery && onSearchChange && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => search("")}
+              className={cn("mt-1", isPhone && "min-h-11")}
+            >
+              Clear search
+            </Button>
+          )}
+        </div>
+      ) : compact ? (
+        <ul
+          className={cn(
+            isTablet
+              ? rows.length === 1
+                ? "grid grid-cols-1 gap-3 p-3"
+                : "grid grid-cols-2 items-start gap-3 p-3"
+              : "divide-y",
+          )}
+        >
+          {rows.map((row, index) => {
+            const key = rowKey(row, index);
+            const open = expanded.has(key);
+            const pairs = (cols: typeof fields) => (
+              <dl
+                className={cn(
+                  "grid gap-x-3 gap-y-2.5",
+                  layout.narrowFields ? "grid-cols-1" : "grid-cols-2",
+                )}
+              >
+                {cols.map((field) => (
+                  <div key={field.key} className="min-w-0">
+                    <dt className="mb-0.5 text-xs font-medium text-muted-foreground">{field.header}</dt>
+                    <dd className="min-w-0 break-words [&>*]:max-w-full">{field.render(row)}</dd>
+                  </div>
+                ))}
+              </dl>
+            );
+            return (
+              <li
+                key={key}
+                tabIndex={onRowClick ? 0 : undefined}
+                onKeyDown={
+                  onRowClick
+                    ? (event) => {
+                        if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                          event.preventDefault();
+                          onRowClick(row);
+                        }
+                      }
+                    : undefined
+                }
+                className={cn(
+                  "min-w-0 space-y-2.5 p-3 [overflow-wrap:anywhere] sm:p-4",
+                  isTablet && "rounded-lg border bg-background",
+                  isTablet && open && "col-span-2",
+                  onRowClick &&
+                    "cursor-pointer transition-colors hover:bg-muted/30 active:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                )}
+                onClick={() => onRowClick?.(row)}
+              >
+                {primary.map((field) => (
+                  <div className="min-w-0 font-medium [&>*]:max-w-full" key={field.key}>
+                    {field.render(row)}
+                  </div>
+                ))}
+                {summary.length > 0 && pairs(summary)}
+                {open && details.length > 0 && (
+                  <div className="border-t border-border/50 pt-2.5">{pairs(details)}</div>
+                )}
+                {(!!details.length || expandableRow || !!actions.length) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                    {(!!details.length || expandableRow) && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        aria-expanded={open}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggle(key);
+                        }}
+                        className={cn("-ml-2 gap-1 px-2 text-primary", isPhone && "min-h-11")}
+                      >
+                        {open ? "Hide details" : "Details"}
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={cn("size-4 transition-transform", open && "rotate-180")}
+                        />
+                      </Button>
+                    )}
+                    {actions.map((field) => (
+                      <div
+                        key={field.key}
+                        className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 [&>div]:flex-wrap [&>div]:gap-2 [&>div]:pr-0"
+                      >
+                        {field.render(row)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {open && expandableRow && (
+                  <div className="overflow-x-auto rounded-lg border bg-muted/20 p-2">
+                    {expandableRow(row)}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <Table>
+          <TableHeader className="bg-muted/60">
+            <TableRow>
+              {expandableRow && <TableHead aria-label="Details" className="w-12" />}
+              {fields.map((f) => (
+                <TableHead
+                  scope="col"
+                  key={f.key}
+                  className={cn("px-3 text-xs text-muted-foreground first:pl-4 last:pr-4", f.className)}
+                >
+                  {f.header || <span className="sr-only">Actions</span>}
+                </TableHead>
+              ))}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {finalIsLoading ? (
-              <>
-                {Array.from({ length: 5 }).map((_, rowIndex) => (
-                  <TableRow key={`skeleton-row-${rowIndex}`} className="border-border">
-                    {expandable && (
-                      <TableCell className="py-4">
-                        <Skeleton className="h-5 w-5 rounded-md" />
+            {rows.map((row, index) => {
+              const key = rowKey(row, index);
+              const open = expanded.has(key);
+              return (
+                <React.Fragment key={key}>
+                  <TableRow
+                    tabIndex={onRowClick ? 0 : undefined}
+                    onKeyDown={
+                      onRowClick
+                        ? (event) => {
+                            if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                              event.preventDefault();
+                              onRowClick(row);
+                            }
+                          }
+                        : undefined
+                    }
+                    className={cn(
+                      onRowClick &&
+                        "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    )}
+                    onClick={() => onRowClick?.(row)}
+                  >
+                    {expandableRow && (
+                      <TableCell>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={open ? "Hide details" : "Show details"}
+                          aria-expanded={open}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggle(key);
+                          }}
+                        >
+                          <ChevronDown
+                            aria-hidden="true"
+                            className={cn("size-4 transition-transform", open && "rotate-180")}
+                          />
+                        </Button>
                       </TableCell>
                     )}
-                    {(Array.isArray(columns) ? columns : []).map((col, colIndex) => (
-                      <TableCell key={`skeleton-col-${col?.id || colIndex}`} className={cn("py-4", col.className)}>
-                        <Skeleton className="h-5 w-full max-w-[80%] rounded-md" />
+                    {fields.map((f) => (
+                      <TableCell
+                        key={f.key}
+                        className={cn("whitespace-normal px-3 py-3 first:pl-4 last:pr-4", f.className)}
+                      >
+                        {f.render(row)}
                       </TableCell>
                     ))}
                   </TableRow>
-                ))}
-              </>
-            ) : (Array.isArray(data) ? data : []).length === 0 ? (
-              <TableRow className="border-border">
-                <TableCell colSpan={expandable ? columns.length + 1 : columns.length} className="text-center py-16 text-muted-foreground">
-                  <div className="flex flex-col items-center justify-center gap-3">
-                    {typeof emptyStateIcon === "string" ? (
-                      <span className="text-4xl">{emptyStateIcon}</span>
-                    ) : (
-                      emptyStateIcon
-                    )}
-                    <span className="text-sm font-medium">{finalEmptyText}</span>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              (Array.isArray(data) ? data : []).map((row, rowIdx) => {
-                const rowKey = keyExtractor ? keyExtractor(row) : rowIdx;
-                const isExpanded = expandedRows.has(rowKey);
-                return (
-                  <React.Fragment key={rowKey}>
-                    <TableRow
-                      className={cn(
-                        "border-border hover:bg-muted dark:hover:bg-muted transition-colors",
-                        onRowClick && "cursor-pointer"
-                      )}
-                      onClick={() => onRowClick?.(row)}
-                    >
-                      {expandable && (
-                        <TableCell className="w-10 px-2 py-3.5 text-center">
-                          {renderSubComponent && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className={cn("h-6 w-6 text-muted-foreground hover:text-foreground transition-transform", isExpanded && "rotate-180")}
-                              onClick={(e) => toggleRow(e, rowKey)}
-                            >
-                              <ChevronDown className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </TableCell>
-                      )}
-                      {(Array.isArray(columns) ? columns : []).map((col, colIdx) => {
-                        const cellKey = col.key || col.id || col.accessorKey?.toString() || colIdx.toString();
-                        return (
-                          <TableCell key={cellKey} className={cn("text-muted-foreground dark:text-muted-foreground py-3.5", col.className)}>
-                            {col.render
-                              ? col.render(row)
-                              : col.accessorKey
-                                ? String((row as Record<string, unknown>)[col.accessorKey as string] ?? "")
-                                : col.key
-                                  ? String((row as Record<string, unknown>)[col.key] ?? "")
-                                  : null}
-                          </TableCell>
-                        );
-                      })}
+                  {open && expandableRow && (
+                    <TableRow>
+                      <TableCell colSpan={fields.length + 1} className="p-0">
+                        {expandableRow(row)}
+                      </TableCell>
                     </TableRow>
-                    {renderSubComponent && isExpanded && (
-                      <TableRow className="border-none bg-muted/50 hover:bg-muted/50">
-                        <TableCell colSpan={expandable ? columns.length + 1 : columns.length} className="p-0 border-b border-border">
-                          {renderSubComponent(row)}
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </React.Fragment>
-                );
-              })
-            )}
+                  )}
+                </React.Fragment>
+              );
+            })}
           </TableBody>
         </Table>
-      </div>
-
-      {/* Pagination Footer */}
-      {!finalHidePagination && (
-        <div className="flex flex-col md:flex-row items-center justify-between p-4 border-t border-border bg-muted dark:bg-muted gap-4 text-xs">
-          <div className="text-muted-foreground dark:text-muted-foreground flex flex-wrap items-center gap-4">
-            <div>
-              Showing <span className="font-semibold text-muted-foreground dark:text-white">{(Array.isArray(data) ? data : []).length}</span> of{" "}
-              <span className="font-semibold text-muted-foreground dark:text-white">{totalItems}</span> entries
-            </div>
-            {onLimitChange && (
-              <div className="flex items-center gap-1.5">
-                <span>Page size:</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={limit}
-                  onChange={(e) => {
-                    const val = Math.min(100, Math.max(1, parseInt(e.target.value) || 1));
-                    onLimitChange(val);
-                    onPageChange?.(1);
-                  }}
-                  className="w-14 px-2 py-1 text-center rounded-md border border-border bg-background text-foreground outline-none focus:border-ring transition"
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-1.5 text-muted-foreground dark:text-muted-foreground">
-              <span>Go to page:</span>
-              <input
-                type="number"
-                min={1}
-                max={totalPages}
-                value={page}
-                onChange={(e) => {
-                  const val = Math.min(totalPages, Math.max(1, parseInt(e.target.value) || 1));
-                  onPageChange?.(val);
-                }}
-                className="w-14 px-2 py-1 text-center rounded-md border border-border bg-background text-foreground outline-none focus:border-ring transition"
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onPageChange?.(page - 1)}
-                disabled={page <= 1 || finalIsLoading}
-                className="border-border hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </Button>
-              <div className="px-3 py-1 font-medium text-muted-foreground dark:text-muted-foreground select-none">
-                Page <span className="text-muted-foreground dark:text-white">{page}</span> of <span className="text-muted-foreground dark:text-white">{totalPages}</span>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onPageChange?.(page + 1)}
-                disabled={page >= totalPages || finalIsLoading}
-                className="border-border hover:bg-accent disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
+      )}
+      {!(newHidePagination ?? !onPageChange) && !error && (
+        <div
+          className={cn(
+            "flex gap-2 border-t px-3 py-3 text-sm text-muted-foreground sm:px-4 sm:py-2",
+            isPhone ? "flex-col items-center" : "flex-wrap items-center justify-between",
+          )}
+        >
+          <span aria-live="polite" className="tabular-nums">
+            {rows.length ? `${first + 1}–${first + rows.length} of ${totalItems}` : "0 results"}
+          </span>
+          <Pagination
+            page={page}
+            pageSize={limit}
+            totalPages={pages}
+            onPageChange={changePage}
+            disabled={busy}
+            onPageSizeChange={
+              onLimitChange &&
+              ((size) => {
+                onLimitChange(size);
+                changePage(1);
+              })
+            }
+          />
         </div>
       )}
     </div>
